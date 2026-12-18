@@ -22,7 +22,7 @@ async function persistJobs(tx:Prisma.TransactionClient,userId:string,generation:
     await tx.railJob.updateMany({where:{userId,state:"CANCELLED",key:{in:keys}},data:{state:"PENDING",attempts:0,lastError:null,lease:null,leaseUntil:null,retryRequestedAt:null,deferredUntil:null}});
     await tx.railJob.updateMany({where:{userId,state:{in:["PENDING","FAILED","MISSED","SENDING"]},key:{in:keys}},data:{planGeneration:generation}});
     await tx.railJob.updateMany({where:{userId,state:{in:["PENDING","FAILED"]},retryRequestedAt:null,deferredUntil:null,key:{in:missed}},data:{state:"MISSED",lease:null,leaseUntil:null,lastError:"The scheduled time passed before this reminder could be delivered."}});
-    await tx.railJob.createMany({data:chunk.map(({key,kind,dueAt,message,journeyId})=>({userId,key,kind,dueAt,planGeneration:generation,state:missed.includes(key)?"MISSED":"PENDING",payload:encryptSecret(JSON.stringify({message,journeyId,reminderType:message.startsWith("Cancel your ticket")?"cancellation":"booking"}))})),skipDuplicates:true});
+    await tx.railJob.createMany({data:chunk.map(({key,kind,dueAt,message,journeyId,type})=>({userId,key,kind,dueAt,planGeneration:generation,state:missed.includes(key)?"MISSED":"PENDING",payload:encryptSecret(JSON.stringify({message,journeyId,reminderType:type}))})),skipDuplicates:true});
   }
 }
 /** Plans one account from current settings and 200-record journey batches without a giant key list. */
