@@ -1,5 +1,5 @@
 "use client";
-import { effectiveTicketStatus, suggestPnrCheck } from "@/lib/pnr-status";
+import { chartTime, isAcClass, suggestPnrCheck, watchesChart } from "@/lib/pnr-status";
 import { ask } from "./confirm";
 import { EmptyState } from "./empty-state";
 import Link from "next/link";
@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
 import { extractTicketFile, getTicketFile } from "@/lib/ticket-files";
 
-import { AlertTriangle, CheckCheck, Plus, Ticket } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CheckCheck, Plus, Repeat, Ticket } from "lucide-react";
 import { addDays, bookingDay, bookingTimeLabel, daysBetween, formatDay, tripTiming, type Journey, type Planner } from "@/lib/travel-planner";
 import type { DashboardView } from "@/lib/planning-views";
 import { stationLabel } from "@/lib/journey-display";
@@ -32,7 +32,7 @@ type Props = {
   planner: Planner; today: string; data: DashboardView; openJourney: (j: Journey) => void; createJourney: () => void;
   go: (tab: "journeys" | "calendar" | "routines" | "holidays", status?: Journey["status"]) => void; chooseDate: (date: string) => void;
   setStatus?: (j: Journey, status: Journey["status"]) => void; skipTimeOff?: (j: Journey) => void; keepTimeOff?: (j: Journey) => void;
-  openBookingDay?: (j: Journey) => void; importTickets?: () => void; attachTicket?: (j: Journey) => void; remind?: (j: Journey) => void; updateStatus?: (j: Journey, text: string) => boolean;
+  openBookingDay?: (j: Journey) => void; importTickets?: () => void; attachTicket?: (j: Journey) => void; remind?: (j: Journey) => void; updateStatus?: (j: Journey, text: string) => boolean; markOneWay?: (j: Journey) => void;
 };
 
 /** What the attached ticket says: train, timing, class, seat and PNR (shown once a ticket is read). */
@@ -50,7 +50,7 @@ function TicketFacts({ j }: { j: Journey }) {
 }
 
 /** Today (plan 2.3, canvas Main.dc.html): next trip, Do next, this week, the routine and time off. */
-export function Dashboard({ planner, today, data, openJourney, createJourney, go, chooseDate, setStatus, skipTimeOff, keepTimeOff, openBookingDay, importTickets, attachTicket, updateStatus }: Props) {
+export function Dashboard({ planner, today, data, openJourney, createJourney, go, chooseDate, setStatus, skipTimeOff, keepTimeOff, openBookingDay, importTickets, attachTicket, updateStatus, markOneWay }: Props) {
   const { upcoming, bookingSoon, totals, week } = data;
   const found = upcoming.find(j => j.status === "booked") ?? upcoming[0];
   // Tickets attached before arrival times were read: read the stored PDF on this device once, save the arrival and mark it read.
@@ -65,22 +65,42 @@ export function Dashboard({ planner, today, data, openJourney, createJourney, go
   const holidays = planner.holidays.filter(h => h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const routine = planner.rules.find(r => !r.paused), linked = routine?.linkedRuleId ? planner.rules.find(r => r.id === routine.linkedRuleId) : undefined;
   const missing = totals.noTicket ?? 0;
-  // Tatkal fallback: opens the day before travel (10:00 AC, 11:00 non-AC).
-  const tatkal = (j: Journey) => { const tk = { ...j, bookingType: "tatkal" as const, tatkalClass: j.tatkalClass ?? "ac" as const }; return `${formatDay(bookingDay(tk), { weekday: "short", day: "numeric", month: "short" })} · ${bookingTimeLabel(tk).replace(" IST", "")}`; };
+  // Tatkal fallback: opens the day before travel (10:00 AC, 11:00 non-AC such as SL or 2S).
+  const tatkal = (j: Journey) => { const tk = { ...j, bookingType: "tatkal" as const, tatkalClass: j.tatkalClass ?? (isAcClass(j) ? "ac" as const : "non_ac" as const) }; return `${formatDay(bookingDay(tk), { weekday: "short", day: "numeric", month: "short" })} · ${bookingTimeLabel(tk).replace(" IST", "")}`; };
   const istHour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
   const missed = (j: Journey) => j.status === "needs_booking" && j.bookingType !== "tatkal" && (bookingDay(j) < today || (bookingDay(j) === today && istHour >= 18));
-  const waitlisted = planner.journeys.filter(j => !j.archivedAt && j.status === "booked" && j.date >= today && (effectiveTicketStatus(j) === "WL" || effectiveTicketStatus(j) === "RAC")).sort((a, b) => a.date.localeCompare(b.date));
+  // Worked out on the server from every upcoming trip (the page only holds the journeys it has loaded).
+  const warnings = data.warnings ?? { clashes: [], noReturn: [], waitlisted: [], bookMany: false };
+  const waitlisted = warnings.waitlisted;
+  const trip = (j: Journey) => `${stationLabel(j.from)} → ${stationLabel(j.to)} · ${formatDay(j.date, { weekday: "short", day: "numeric", month: "short" })}`;
+  const chartLine = (j: Journey) => { const at = watchesChart(j) ? chartTime(j) : undefined; return at ? `chart usually out ${at.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}` : "check the PNR"; };
+  // With a 60-day window most planned trips are open at once: more than two become one card (as in the app).
+  const open = data.attention.filter(j => j.status === "needs_booking"), cancelling = data.attention.filter(j => j.status !== "needs_booking");
+  const grouped = warnings.bookMany && open.length > 0;
   const [statusFor, setStatusFor] = useState<string>();
-  // Do next: what needs doing now, then missing tickets and the next booking openings (canvas order).
-  const items: { key: string; node: React.ReactNode }[] = [
-    ...data.attention.map(j => ({ key: "a" + j.id, node: <div className={t.row} data-attention>
+  const attentionRow = (j: Journey) => <div className={t.row} data-attention>
       <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(j)}><span className={j.status === "cancellation_needed" ? t.tileCancel : t.tileOpen}><b>{j.date.slice(-2)}</b><small>{formatDay(j.date, { month: "short" })}</small></span><span className={t.rowText}><b>{j.status === "cancellation_needed" ? "Cancellation to confirm" : missed(j) ? `Not booked yet · Tatkal opens ${tatkal(j)}` : "Booking is open"}</b><small>{stationLabel(j.from)} → {stationLabel(j.to)} · travel {formatDay(j.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</small></span></button>
       <span className={t.rowActions}>{setStatus && (j.status === "cancellation_needed"
         ? <button type="button" className={s.secondary} onClick={async () => { if (await ask("Have you cancelled this ticket through IRCTC?")) setStatus(j, "cancelled"); }}>Confirm cancellation</button>
         : <>{missed(j) && openBookingDay && <button type="button" className={s.secondary} onClick={() => openBookingDay(j)}>Try Tatkal</button>}<button type="button" className={s.secondary} onClick={() => setStatus(j, "booked")}>Mark booked</button></>)}</span>
+    </div>;
+  // Do next: what needs doing now, then missing tickets and the next booking openings (canvas order).
+  const items: { key: string; node: React.ReactNode }[] = [
+    ...cancelling.map(j => ({ key: "c" + j.id, node: attentionRow(j) })),
+    ...warnings.clashes.map(([a, b]) => ({ key: "x" + a.id + b.id, node: <div className={t.row} data-attention>
+      <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(a)}><span className={t.tileCancel} aria-hidden="true"><ArrowLeftRight size={22} /></span><span className={t.rowText}><b>Trips overlap</b><small>{trip(a)}{a.departure ? ` ${a.departure}` : ""} and {trip(b)}{b.departure ? ` ${b.departure}` : ""}</small></span></button>
+      <span className={t.rowActions}><button type="button" className={s.secondary} onClick={() => openJourney(b)}>Open other trip</button></span>
     </div> })),
+    ...warnings.noReturn.map(j => ({ key: "r" + j.id, node: <div className={t.row}>
+      <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(j)}><span className={t.tileOpen} aria-hidden="true"><Repeat size={22} /></span><span className={t.rowText}><b>No return planned</b><small>{trip(j)} · nothing back to {stationLabel(j.from)} within 30 days</small></span></button>
+      <span className={t.rowActions}><button type="button" className={s.secondary} onClick={createJourney}>Plan return</button>{markOneWay && <button type="button" className={s.secondary} onClick={() => markOneWay(j)}>One-Way Trip</button>}</span>
+    </div> })),
+    ...(grouped ? [{ key: "book-many", node: <div className={t.row} data-attention>
+      <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(open[0])}><span className={t.tileOpen}><b>{totals.ready}</b><small>trips</small></span><span className={t.rowText}><b>{totals.ready} trips are open for booking</b><small>Soonest: {trip(open[0])}{missed(open[0]) ? ` · Tatkal opens ${tatkal(open[0])}` : ""}</small></span></button>
+      <span className={t.rowActions}><button type="button" className={s.secondary} onClick={() => go("journeys", "needs_booking")}>See All</button>{setStatus && <button type="button" className={s.secondary} onClick={() => setStatus(open[0], "booked")}>Mark soonest booked</button>}</span>
+    </div> }] : open.map(j => ({ key: "a" + j.id, node: attentionRow(j) }))),
     ...waitlisted.map(j => ({ key: "w" + j.id, node: <div className={t.row} data-attention>
-      <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(j)}><span className={t.tileCancel}><b>{j.date.slice(-2)}</b><small>{formatDay(j.date, { month: "short" })}</small></span><span className={t.rowText}><b>{j.currentStatus ?? (j.ticketStatus === "WL" ? "Waitlisted" : "RAC")} · check the chart 4 hours before departure</b><small>{stationLabel(j.from)} → {stationLabel(j.to)} · travel {formatDay(j.date, { weekday: "short", day: "numeric", month: "short" })} · Tatkal opens {tatkal(j)}</small></span></button>
+      <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(j)}><span className={t.tileCancel}><b>{j.date.slice(-2)}</b><small>{formatDay(j.date, { month: "short" })}</small></span><span className={t.rowText}><b>{j.currentStatus ?? (j.ticketStatus === "WL" ? "Waitlisted" : "RAC")} · {chartLine(j)}</b><small>{stationLabel(j.from)} → {stationLabel(j.to)} · travel {formatDay(j.date, { weekday: "short", day: "numeric", month: "short" })} · Tatkal opens {tatkal(j)}</small></span></button>
       <span className={t.rowActions}>{updateStatus ? (statusFor === j.id ? <form className={t.statusForm} onSubmit={e => { e.preventDefault(); const text = new FormData(e.currentTarget).get("status")?.toString() ?? ""; if (updateStatus(j, text)) setStatusFor(undefined); }}><input name="status" aria-label="Current status" placeholder="WL 4, RAC 2, CNF or paste the SMS" autoFocus /><button type="submit" className={s.secondary}>Save</button></form> : <button type="button" className={s.secondary} onClick={() => setStatusFor(j.id)}>Update status</button>) : <span className={t.badgeWarn}>{j.ticketStatus}</span>}</span>
     </div> })),
     ...(missing > 0 && importTickets ? [{ key: "tickets", node: <div className={t.row}>

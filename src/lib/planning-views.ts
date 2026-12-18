@@ -6,11 +6,14 @@ import {ApiError} from "./http";
 import {ensureJourneyIndex} from "./journey-pages";
 import {storedPlanner} from "./workspace-storage";
 import {addDays,daysBetween,isDay,todayIST,type Journey} from "./travel-planner";
+import {BOOK_MANY_AT,clashes,missingReturns,waitlistedTrips} from "./do-next";
 
 export const planningQuerySchema=z.object({view:z.enum(["dashboard","calendar"]),from:z.string().refine(isDay).optional(),to:z.string().refine(isDay).optional(),cursor:z.string().max(512).default("")});
 export type PlanningQuery=z.infer<typeof planningQuerySchema>;
 export type CalendarCounts=Record<string,{journeys:number;bookings:number;cancellations:number}>;
-export type DashboardView={remindersOn?:boolean;revision:number;conflicts:Journey[];totals:{booked:number;ready:number;completed:number;toCancel:number;attention:number;upcoming:number;noTicket?:number};attention:Journey[];upcoming:Journey[];bookingSoon:Journey[];week:CalendarCounts};
+/** Do next warnings worked out from every upcoming trip: overlapping trips, booked trips with no way back, and WL/RAC tickets. */
+export type DashboardWarnings={clashes:[Journey,Journey][];noReturn:Journey[];waitlisted:Journey[];bookMany:boolean};
+export type DashboardView={remindersOn?:boolean;revision:number;conflicts:Journey[];warnings?:DashboardWarnings;totals:{booked:number;ready:number;completed:number;toCancel:number;attention:number;upcoming:number;noTicket?:number};attention:Journey[];upcoming:Journey[];bookingSoon:Journey[];week:CalendarCounts};
 export type CalendarView={revision:number;journeys:Journey[];counts:CalendarCounts;total:number;nextCursor:string|null};
 /** Decrypts only the explicitly selected index records. */
 function decode(rows:{payload:string}[]){return rows.map(row=>JSON.parse(decryptSecret(row.payload)!) as Journey);}
@@ -61,7 +64,10 @@ export async function readPlanningView(userId:string,input:PlanningQuery,now=new
       let emailEnabled=false;try{emailEnabled=Boolean((JSON.parse(decryptSecret(workspace.payload)??"{}") as {settings?:{emailEnabled?:boolean}}).settings?.emailEnabled);}catch{/* unreadable payload: treat email as off */}
       const emailOn=Boolean(user?.emailVerifiedAt)&&emailEnabled;
       const remindersOn=pushes>0||Boolean(telegram?.enabled&&telegram.chatId)||emailOn;
-      return {remindersOn,revision,conflicts,totals,attention:decode([...ready,...cancelling]),upcoming:decode(upcoming),bookingSoon:decode(bookingSoon),week};
+      // Every upcoming trip (bounded) for the Do next warnings; one account has dozens, not thousands.
+      const trips=decode(await tx.railJourney.findMany({where:{...active,date:{gte:today},status:{in:["needs_booking","booked"]}},orderBy:[{date:"asc"},{id:"asc"}],take:500,select:{payload:true}}));
+      const warnings:DashboardWarnings={clashes:clashes(trips,today).slice(0,5),noReturn:missingReturns(trips,today).slice(0,3),waitlisted:waitlistedTrips(trips,today).slice(0,5),bookMany:totals.ready>=BOOK_MANY_AT};
+      return {remindersOn,revision,conflicts,warnings,totals,attention:decode([...ready,...cancelling]),upcoming:decode(upcoming),bookingSoon:decode(bookingSoon),week};
     }
     const from=input.from!,to=input.to!,query=stableHash(userId+JSON.stringify({...input,cursor:""}));
     let after:string|undefined;
