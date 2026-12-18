@@ -19,20 +19,21 @@ import { getFeaturePolicy } from "./settings";
 import { applyAccountSettings } from "./railwatch-store";
 import { scheduledReminders,bookingTimeLabel,todayIST,formatDay,bookingDay,type Planner } from "./travel-planner";
 import { syncGoogleCalendars } from "./railwatch-google";
-import { effectiveTicketStatus } from "./pnr-status";
+import { chartTime, effectiveTicketStatus } from "./pnr-status";
 import { pollMailboxes } from "./ticket-mail";
 /** Builds durable reminder identities and due times from active journey preferences. */
 /** When to send the chart-check reminder: 4 hours before a confirmed departure, for booked RAC or waitlisted tickets only. */
-export function chartCheckAt(j:{status:string;ticketStatus?:"CNF"|"RAC"|"WL";pnr?:string;pnrStatus?:import("./pnr-status").PnrSnapshot;currentStatus?:string;departureConfirmed?:boolean;departure:string;date:string}){if(j.status!=="booked"||!effectiveTicketStatus({...j,pnr:j.pnr??""})||effectiveTicketStatus({...j,pnr:j.pnr??""})==="CNF"||!j.departureConfirmed)return undefined;return new Date(new Date(`${j.date}T${j.departure}:00+05:30`).getTime()-4*3600000);}
+/** 15 minutes after the chart is usually prepared, for booked RAC or waitlisted tickets with a known departure. */
+export function chartCheckAt(j:{status:string;ticketStatus?:"CNF"|"RAC"|"WL";pnr?:string;pnrStatus?:import("./pnr-status").PnrSnapshot;currentStatus?:string;departureConfirmed?:boolean;departure:string;date:string}){const status=effectiveTicketStatus({...j,pnr:j.pnr??""});if(j.status!=="booked"||(status!=="WL"&&status!=="RAC")||!j.departureConfirmed)return undefined;const chart=chartTime(j);return chart&&new Date(chart.getTime()+15*60000);}
 export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,deviceIds:string[]=[]){
   const result:{key:string;kind:string;dueAt:Date;journeyId:string;message:string;deviceId?:string}[]=[];
   const channels=[...deviceIds.map(id=>"PUSH:"+id),...(planner.settings.emailEnabled&&emailRecipient?["EMAIL"]:[]),...(planner.settings.telegramEnabled?["TELEGRAM"]:[])];
   for(const j of planner.journeys){
-    // Plan 3.5: one chart-check reminder about 4 hours before departure for RAC or waitlisted tickets.
+    // One chart-check reminder shortly after the chart is usually prepared, for RAC or waitlisted tickets.
     const chart=chartCheckAt(j);
     if(chart&&chart.getTime()>now.getTime()-3600000&&!j.archivedAt)for(const channel of channels.filter(c=>c!=="EMAIL")){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
-      const identity=JSON.stringify([`${j.id}:chart`,j.date,j.departure,j.ticketStatus,kind,kind==="PUSH"?deviceId:kind==="EMAIL"?emailRecipient:kind==="TELEGRAM"?planner.settings.telegramProviderId:""]);
-      result.push({key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:chart,journeyId:j.id,message:`Chart check: your ${j.ticketStatus} ticket from ${j.from} to ${j.to} departs at ${j.departure} IST today. Charts are usually prepared about 4 hours before departure, so check your PNR status now.`,deviceId});}
+      const identity=JSON.stringify([`${j.id}:chart-2025`,j.date,j.departure,j.ticketStatus,kind,kind==="PUSH"?deviceId:kind==="EMAIL"?emailRecipient:kind==="TELEGRAM"?planner.settings.telegramProviderId:""]);
+      result.push({key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:chart,journeyId:j.id,message:`Chart check: the chart for your ${effectiveTicketStatus({...j,pnr:j.pnr??""})} ticket from ${j.from} to ${j.to} (${formatDay(j.date)}, ${j.departure} IST) is usually out by now. Check your PNR status.`,deviceId});}
     if(j.archivedAt||!["needs_booking","cancellation_needed"].includes(j.status)||j.date<todayIST(now))continue;
     // Retain a bounded recovery window; older schedules never auto-send externally.
     for(const time of scheduledReminders(planner,j,now)){const dueAt=new Date(time);if(dueAt.getTime()<now.getTime()-30*86400000)continue;
@@ -45,11 +46,15 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
     }
   }return result;
 }
+/** How long finished reminder jobs are kept. */
+export const JOB_HISTORY_DAYS=90;
 /** Polls Telegram, refreshes workspaces, leases due reminders, and synchronizes calendars. */
 export async function processRailWatch(now=new Date()){
   // A pod can stop during its final permitted attempt; do not leave its job stuck.
   await prisma.railJob.updateMany({where:{state:"SENDING",attempts:{gte:5},leaseUntil:{lt:now}},data:{state:"FAILED",lease:null,leaseUntil:null,lastError:"Delivery was interrupted on its final automatic attempt. Review before retrying."}});
   await pollTelegram();
+  // Once an hour, forget finished reminders more than 90 days past their time (delivery stats only look back 24 hours).
+  if(now.getUTCMinutes()===0){const purged=await prisma.railJob.deleteMany({where:{state:{in:["SENT","CANCELLED","SUPPRESSED","MISSED"]},dueAt:{lt:new Date(now.getTime()-JOB_HISTORY_DAYS*86400000)}}});if(purged.count)logger.info("reminder.history_purged",{count:purged.count});}
   const policy=await getFeaturePolicy();const config=await getProviderConfiguration();const telegramProviderId=telegramConfigured(config)?config.telegram!.id:undefined;
   const batch=await nextAccountBatch();let planningFailures=0;
   for(const {userId} of batch.accounts){try{await planAccountReminders(userId,policy,telegramProviderId,now,reminderJobs);}catch(error){planningFailures++;logger.error("scheduler.account_failed",{accountId:userId,errorType:error instanceof Error?error.name:"UnknownError"});}}

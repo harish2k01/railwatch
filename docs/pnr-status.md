@@ -17,3 +17,7 @@ The backend calls the enquiry's own endpoints on `indianrail.gov.in` (CAPTCHA pi
 The API accepts an owned journey ID, never an arbitrary PNR. Requests need a signed-in, same-origin call and are rate-limited (30 an hour per account, 6 pictures a minute per journey). The site session for a check lives in backend memory for three minutes, bound to the account, journey and PNR. Network calls run outside database transactions, and saves recheck the journey and revision. No PNR or response body is logged. Backend outbound HTTPS must reach `indianrail.gov.in`; the browser never calls it.
 
 Snapshots stay inside the account's encrypted journey payload.
+
+## Chart-check reminder
+
+A booked journey whose status is RAC or waitlisted, with a confirmed departure time, gets one reminder 15 minutes after the first reservation chart is usually prepared. Since July 2025 that is 8 hours before departure, or 21:00 the evening before for trains leaving between 05:01 and 14:00 (`chartTime` in `src/lib/pnr-status.ts`, the same rule as the RailWatch app). The time is worked out from the boarding time, so for a train that started upstream the chart can come a little sooner.

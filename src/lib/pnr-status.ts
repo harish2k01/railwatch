@@ -71,3 +71,14 @@ export function suggestPnrCheck(journey: Journey, today: string, now = Date.now(
   if (summary === "CANCELLED") return false;
   return summary === "WL" || summary === "RAC" || !snapshot || now - Date.parse(snapshot.checkedAt) > 12 * 3_600_000;
 }
+
+/**
+ * When Indian Railways usually prepares the first reservation chart (rule since July 2025): 8 hours before
+ * departure, or at 21:00 the evening before for trains leaving between 05:01 and 14:00. Same rule as the app's chartTime.
+ */
+export function chartTime(j: { date: string; departure: string }): Date | undefined {
+  const m = /^(\d{2}):(\d{2})$/.exec(j.departure.trim()); if (!m) return undefined;
+  const minutes = Number(m[1]) * 60 + Number(m[2]);
+  if (minutes >= 301 && minutes <= 840) { const d = new Date(`${j.date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return new Date(`${d.toISOString().slice(0, 10)}T21:00:00+05:30`); }
+  return new Date(new Date(`${j.date}T${j.departure.trim()}:00+05:30`).getTime() - 8 * 3_600_000);
+}
