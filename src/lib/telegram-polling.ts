@@ -13,6 +13,8 @@ export async function pollTelegram(){
  const policy=await getFeaturePolicy(),config=await getProviderConfiguration();let bot=config.telegram;
  if(!policy.telegramEnabled||!policy.remindersEnabled||!bot||!telegramConfigured(config))return 0;
  const now=new Date(),lease=randomUUID();
+ // Nothing to read until someone links a chat (or is linking one): don't call Telegram every minute for nobody.
+ if(!await prisma.railTelegram.count({where:{providerId:bot.id,OR:[{enabled:true},{linkExpiresAt:{gt:now}},{authExpiresAt:{gt:now}}]}}))return 0;
  const acquired=await prisma.appSettings.updateMany({where:{id:"global",OR:[{telegramPollLease:null},{telegramPollUntil:{lte:now}}]},data:{telegramPollLease:lease,telegramPollUntil:new Date(now.getTime()+90000)}});
  if(!acquired.count)return 0;
  // Read the cursor after obtaining the lease: a previous worker may have just advanced it.
@@ -31,7 +33,7 @@ export async function pollTelegram(){
    offset=Math.max(offset,parsed.data.update_id+1);count++;
   }
   consecutiveFailures=0;
- }catch(e){consecutiveFailures++;logger[consecutiveFailures>=3?"error":"warn"]("telegram.poll_failed",{errorType:e instanceof Error?e.name:"UnknownError",code:e instanceof ApiError?e.code:undefined,consecutiveFailures});error=e instanceof ApiError?e.message:"Telegram messages could not be checked. RailWatch will retry automatically.";}
+ }catch(e){consecutiveFailures++;if(consecutiveFailures>=3)logger.error("telegram.poll_failed",{errorType:e instanceof Error?e.name:"UnknownError",code:e instanceof ApiError?e.code:undefined,consecutiveFailures});error=e instanceof ApiError?e.message:"Telegram messages could not be checked. RailWatch will retry automatically.";}
  finally{
   await prisma.$transaction(async tx=>{await tx.$queryRaw`SELECT id FROM "AppSettings" WHERE id='global' FOR UPDATE`;const settings=await tx.appSettings.findUniqueOrThrow({where:{id:"global"}});if(settings.telegramPollLease!==lease)return;const current=resolveProviderConfiguration(settings.providerConfig);if(current.telegram?.id===bot.id){current.telegram.pollOffset=offset;current.telegram.polling=activated;current.telegram.pollError=error;current.telegram.lastPolledAt=new Date().toISOString();await tx.appSettings.update({where:{id:"global"},data:{providerConfig:encryptSecret(JSON.stringify(current)),telegramPollLease:null,telegramPollUntil:null}});}else await tx.appSettings.update({where:{id:"global"},data:{telegramPollLease:null,telegramPollUntil:null}});});
  }
