@@ -19,3 +19,8 @@
 .captchaActions{display:flex;gap:14px}
 .error{margin:0;padding:10px 12px;border-radius:10px;background:var(--rw-cancel-bg);color:var(--rw-cancel-ink);font-size:14px}
 @media(max-width:480px){.captchaRow input{flex:1 1 90px}.captchaRow button{flex:1 1 100%}}
+.info{margin:0;padding:10px 12px;border-radius:10px;background:var(--rw-open-bg);border:1px solid var(--rw-open);color:var(--rw-open-ink);font-size:14px}
+.history summary{cursor:pointer;font-size:14px;font-weight:600;min-height:44px;display:flex;align-items:center}
+.history ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.history li{display:flex;gap:12px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--rw-line)}
+.history time{color:var(--rw-muted);font-variant-numeric:tabular-nums;flex:0 0 112px}

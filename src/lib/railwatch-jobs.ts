@@ -19,21 +19,31 @@ import { getFeaturePolicy } from "./settings";
 import { applyAccountSettings } from "./railwatch-store";
 import { scheduledReminders,bookingTimeLabel,todayIST,formatDay,bookingDay,type Planner } from "./travel-planner";
 import { syncGoogleCalendars } from "./railwatch-google";
-import { chartTime, effectiveTicketStatus } from "./pnr-status";
+import { chartTime, effectiveTicketStatus, pnrNudgeTimes, tatkalBackupAt } from "./pnr-status";
 import { pollMailboxes } from "./ticket-mail";
 /** Builds durable reminder identities and due times from active journey preferences. */
 /** When to send the chart-check reminder: 4 hours before a confirmed departure, for booked RAC or waitlisted tickets only. */
 /** 15 minutes after the chart is usually prepared, for booked RAC or waitlisted tickets with a known departure. */
 export function chartCheckAt(j:{status:string;ticketStatus?:"CNF"|"RAC"|"WL";pnr?:string;pnrStatus?:import("./pnr-status").PnrSnapshot;currentStatus?:string;departureConfirmed?:boolean;departure:string;date:string}){const status=effectiveTicketStatus({...j,pnr:j.pnr??""});if(j.status!=="booked"||(status!=="WL"&&status!=="RAC")||!j.departureConfirmed)return undefined;const chart=chartTime(j);return chart&&new Date(chart.getTime()+15*60000);}
 export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,deviceIds:string[]=[]){
-  const result:{key:string;kind:string;dueAt:Date;journeyId:string;message:string;deviceId?:string}[]=[];
+  const result:{key:string;kind:string;dueAt:Date;journeyId:string;message:string;deviceId?:string;type:ReminderType}[]=[];
   const channels=[...deviceIds.map(id=>"PUSH:"+id),...(planner.settings.emailEnabled&&emailRecipient?["EMAIL"]:[]),...(planner.settings.telegramEnabled?["TELEGRAM"]:[])];
   for(const j of planner.journeys){
     // One chart-check reminder shortly after the chart is usually prepared, for RAC or waitlisted tickets.
     const chart=chartCheckAt(j);
     if(chart&&chart.getTime()>now.getTime()-3600000&&!j.archivedAt)for(const channel of channels.filter(c=>c!=="EMAIL")){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
       const identity=JSON.stringify([`${j.id}:chart-2025`,j.date,j.departure,j.ticketStatus,kind,kind==="PUSH"?deviceId:kind==="EMAIL"?emailRecipient:kind==="TELEGRAM"?planner.settings.telegramProviderId:""]);
-      result.push({key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:chart,journeyId:j.id,message:`Chart check: the chart for your ${effectiveTicketStatus({...j,pnr:j.pnr??""})} ticket from ${j.from} to ${j.to} (${formatDay(j.date)}, ${j.departure} IST) is usually out by now. Check your PNR status.`,deviceId});}
+      result.push({type:"chart",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:chart,journeyId:j.id,message:`Chart check: the chart for your ${effectiveTicketStatus({...j,pnr:j.pnr??""})} ticket from ${j.from} to ${j.to} (${formatDay(j.date)}, ${j.departure} IST) is usually out by now. Check your PNR status.`,deviceId});}
+    // PNR check nudges and the Tatkal backup reminder for booked trips still waitlisted or RAC (setting: pnrNudges).
+    if(planner.settings.pnrNudges!==false&&!j.archivedAt){
+      const status=effectiveTicketStatus(j),trip=`${j.from} to ${j.to} on ${formatDay(j.date)}`;
+      const extra:[ReminderType,Date,string][]=[...pnrNudgeTimes(j,todayIST(now)).map(at=>["pnr",at,`Your ${status} ticket from ${trip} isn't confirmed yet. Check your PNR status.`] as [ReminderType,Date,string]),
+        ...[tatkalBackupAt(j)].filter((at):at is Date=>Boolean(at)).map(at=>["tatkal",at,`Tatkal for your train opens at ${new Date(at.getTime()+15*60000).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Kolkata"})} IST. Your ${status} ticket from ${trip} isn't confirmed: book Tatkal as a backup.`] as [ReminderType,Date,string])];
+      for(const [type,dueAt,message] of extra){if(dueAt.getTime()<=now.getTime()-3600000)continue;
+        for(const channel of channels.filter(c=>c!=="EMAIL")){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
+          const identity=JSON.stringify([`${j.id}:${type}`,j.pnr,j.date,dueAt.toISOString(),kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?planner.settings.telegramProviderId:""]);
+          result.push({type,key:createHash("sha256").update(identity).digest("hex"),kind,dueAt,journeyId:j.id,message,deviceId});}}
+    }
     if(j.archivedAt||!["needs_booking","cancellation_needed"].includes(j.status)||j.date<todayIST(now))continue;
     // Retain a bounded recovery window; older schedules never auto-send externally.
     for(const time of scheduledReminders(planner,j,now)){const dueAt=new Date(time);if(dueAt.getTime()<now.getTime()-30*86400000)continue;
@@ -41,11 +51,14 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
       for(const channel of [...deviceIds.map(id=>"PUSH:"+id),...(planner.settings.emailEnabled&&emailRecipient?["EMAIL"]:[]),...(planner.settings.telegramEnabled?["TELEGRAM"]:[])]){
         const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
         const identity=JSON.stringify([j.status==="cancellation_needed"?`${j.id}:cancel`:j.id,j.from,j.to,j.date,time,kind,kind==="PUSH"?deviceId:kind==="EMAIL"?emailRecipient:kind==="TELEGRAM"?[planner.settings.telegramProviderId,planner.settings.telegramChatId]:""]);
-        result.push({key:createHash("sha256").update(identity).digest("hex"),kind,dueAt,journeyId:j.id,message,deviceId});
+        result.push({type:j.status==="cancellation_needed"?"cancellation":"booking",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt,journeyId:j.id,message,deviceId});
       }
     }
   }return result;
 }
+/** What a reminder is about; booking and cancellation reminders have their own Telegram and email templates. */
+export type ReminderType="booking"|"cancellation"|"chart"|"pnr"|"tatkal";
+const REMINDER_TITLES:Record<ReminderType,string>={booking:"Booking Reminder",cancellation:"Cancellation Reminder",chart:"Chart Check",pnr:"PNR Check",tatkal:"Tatkal Backup"};
 /** How long finished reminder jobs are kept. */
 export const JOB_HISTORY_DAYS=90;
 /** Polls Telegram, refreshes workspaces, leases due reminders, and synchronizes calendars. */
@@ -75,7 +88,7 @@ export async function processRailWatch(now=new Date()){
       const journey=planner!.journeys.find(j=>j.id===actual.journeyId)!;
       if(job.kind==="PUSH")await sendBrowserPush(job.userId,actual.deviceId!,actual.message,"railwatch-journey-"+actual.journeyId,journey.status==="needs_booking"?"booking":"none");
       if(job.kind==="EMAIL"){const result=await sendBookingEmail(workspace!.user.email,journey);if(!result.sent)throw new Error("Email setup is incomplete.");}
-      const providerId=job.kind==="TELEGRAM"?await sendTelegram(planner!.settings.telegramChatId,telegramBookingMessage(journey),planner!.settings.telegramProviderId,`${process.env.APP_URL??"http://localhost:3000"}${journeyLink(journey.id)}`):undefined;
+      const providerId=job.kind==="TELEGRAM"?await sendTelegram(planner!.settings.telegramChatId,actual.type==="booking"||actual.type==="cancellation"?telegramBookingMessage(journey):`🚆 RailWatch · ${REMINDER_TITLES[actual.type]}\n\n${actual.message}`,planner!.settings.telegramProviderId,`${process.env.APP_URL??"http://localhost:3000"}${journeyLink(journey.id)}`):undefined;
       await prisma.railJob.updateMany({where:{id:job.id,lease},data:{state:"SENT",sentAt:now,providerId,lastError:null,deferredUntil:null,lease:null,leaseUntil:null}});sent++;logger.info("reminder.delivered",{jobId:job.id,kind:job.kind});
     }catch(error){failedRun++;logger.error("reminder.delivery_failed",{jobId:job.id,kind:job.kind,attempt:job.attempts,errorType:error instanceof Error?error.name:"UnknownError"});await prisma.railJob.updateMany({where:{id:job.id,lease},data:{state:"FAILED",dueAt:new Date(now.getTime()+Math.min(60,2**(job.attempts+1))*60000),lastError:"Delivery failed. Check the provider configuration.",lease:null,leaseUntil:null}});}
   }
