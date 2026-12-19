@@ -1,6 +1,7 @@
 "use client";
 import {createContext,useContext,useSyncExternalStore, type ReactNode} from "react";
 import { useStationName } from "./journey-detail";
+import {OpeningSoon} from "./opening-soon";
 import Link from "next/link";
 import { ArrowLeftRight, CalendarDays, CircleUserRound, Clock3, Files, House, LayoutList, Plus, Repeat, Ticket, TriangleAlert, UmbrellaOff } from "lucide-react";
 import {addDays,bookingDay,formatDay,todayIST,tripTiming,type Journey,type TicketAttachment} from "@/lib/travel-planner";
@@ -88,7 +89,7 @@ function BoardingPass({j,open,view}:{j:Journey;open:()=>void;view?:()=>void}){
   </section>;
 }
 /** Today on phones (canvas NativeToday): large title, boarding-pass next trip, swipeable Do next cards, this week. */
-export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay}:{oneWay?:(j:Journey)=>void;data:DashboardView;open:(j:Journey)=>void;view:(file:TicketAttachment)=>void;plan:()=>void;go:(status:string)=>void;skip?:(j:Journey)=>void;keep?:(j:Journey)=>void;today?:string;attach?:(j:Journey)=>void}){
+export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay,bookingDay:openBookingDay}:{bookingDay?:(j:Journey)=>void;oneWay?:(j:Journey)=>void;data:DashboardView;open:(j:Journey)=>void;view:(file:TicketAttachment)=>void;plan:()=>void;go:(status:string)=>void;skip?:(j:Journey)=>void;keep?:(j:Journey)=>void;today?:string;attach?:(j:Journey)=>void}){
   const bell=useContext(MobileHeaderActions);
   const next=data.upcoming.find(j=>j.status==="booked")??data.upcoming[0];
   const pdf=next?.attachments?.find(file=>file.type==="application/pdf");
@@ -111,6 +112,7 @@ export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay
   const week=start?data.upcoming.filter(j=>j.date>=start&&j.date<=addDays(start,6)&&j.id!==next?.id).slice(0,4):[];
   return <div className={m.screen}>
     <header className={m.largeTitle}><div><span className={m.dateLine}>{start&&formatDay(start,{weekday:"long",day:"numeric",month:"long"})}</span><h1>Today</h1></div><div className={m.titleActions}>{bell}</div></header>
+    <OpeningSoon journeys={data.bookingSoon} openBookingDay={openBookingDay}/>
     {next?<BoardingPass j={next} open={()=>open(next)} view={pdf?()=>view(pdf):undefined}/>:<section className={m.empty}><CalendarDays size={26}/><h2>No upcoming trip yet</h2><p>Your next booked journey will appear here.</p><button type="button" className={m.primary} onClick={plan}><Plus size={17}/>Plan a trip</button></section>}
     <section aria-labelledby="mobile-do-next"><div className={m.sectionHead}><h2 id="mobile-do-next">Do next</h2>{cards.length>0&&<button onClick={()=>go("all")}>See all</button>}</div>
       {cards.length?<div className={m.doRail}>{cards}</div>:<p className={m.emptyText}>Nothing to do right now.</p>}</section>

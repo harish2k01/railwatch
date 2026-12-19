@@ -17,7 +17,7 @@ import { sendBookingEmail } from "./mail";
 import { getDeliveryConfiguration } from "./settings";
 import { getFeaturePolicy } from "./settings";
 import { applyAccountSettings } from "./railwatch-store";
-import { scheduledReminders,bookingTimeLabel,todayIST,formatDay,bookingDay,type Planner } from "./travel-planner";
+import { scheduledReminders,bookingTimeLabel,bookingInstant,todayIST,formatDay,bookingDay,type Journey,type Planner } from "./travel-planner";
 import { syncGoogleCalendars } from "./railwatch-google";
 import { chartTime, effectiveTicketStatus, pnrNudgeTimes, tatkalBackupAt } from "./pnr-status";
 import { pollMailboxes } from "./ticket-mail";
@@ -25,6 +25,13 @@ import { pollMailboxes } from "./ticket-mail";
 /** When to send the chart-check reminder: 4 hours before a confirmed departure, for booked RAC or waitlisted tickets only. */
 /** 15 minutes after the chart is usually prepared, for booked RAC or waitlisted tickets with a known departure. */
 export function chartCheckAt(j:{status:string;ticketStatus?:"CNF"|"RAC"|"WL";pnr?:string;pnrStatus?:import("./pnr-status").PnrSnapshot;currentStatus?:string;departureConfirmed?:boolean;departure:string;date:string}){const status=effectiveTicketStatus({...j,pnr:j.pnr??""});if(j.status!=="booked"||(status!=="WL"&&status!=="RAC")||!j.departureConfirmed)return undefined;const chart=chartTime(j);return chart&&new Date(chart.getTime()+15*60000);}
+/** 15 minutes before a planned trip's booking window opens, unless turned off in settings or for this trip. */
+export function countdownAt(planner:Planner,j:Journey){
+  if(planner.settings.bookingCountdown===false||j.status!=="needs_booking")return undefined;
+  const own=j.reminderOverride?.mode!=="inherit"&&j.reminderOverride?j.reminderOverride:planner.rules.find(r=>r.id===j.ruleId)?.reminderOverride;
+  if(own?.mode==="off")return undefined;
+  return new Date(bookingInstant(j).getTime()-15*60000);
+}
 export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,deviceIds:string[]=[]){
   const result:{key:string;kind:string;dueAt:Date;journeyId:string;message:string;deviceId?:string;type:ReminderType}[]=[];
   const channels=[...deviceIds.map(id=>"PUSH:"+id),...(planner.settings.emailEnabled&&emailRecipient?["EMAIL"]:[]),...(planner.settings.telegramEnabled?["TELEGRAM"]:[])];
@@ -45,6 +52,11 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
           result.push({type,key:createHash("sha256").update(identity).digest("hex"),kind,dueAt,journeyId:j.id,message,deviceId});}}
     }
     if(j.archivedAt||!["needs_booking","cancellation_needed"].includes(j.status)||j.date<todayIST(now))continue;
+    // A heads-up 15 minutes before the window opens (setting: bookingCountdown), unless this trip's reminders are off.
+    const opensAt=countdownAt(planner,j);
+    if(opensAt&&opensAt.getTime()>now.getTime()-3600000)for(const channel of channels.filter(c=>c!=="EMAIL")){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
+      const identity=JSON.stringify([`${j.id}:countdown`,bookingInstant(j).toISOString(),kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?[planner.settings.telegramProviderId,planner.settings.telegramChatId]:""]);
+      result.push({type:"countdown",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:opensAt,journeyId:j.id,message:`${j.bookingType==="tatkal"?"Tatkal booking":"Booking"} opens in 15 minutes, at ${bookingTimeLabel(j)}, for ${j.from} to ${j.to} on ${formatDay(j.date,{day:"numeric",month:"long"})}. Log in to IRCTC now.`,deviceId});}
     // Retain a bounded recovery window; older schedules never auto-send externally.
     for(const time of scheduledReminders(planner,j,now)){const dueAt=new Date(time);if(dueAt.getTime()<now.getTime()-30*86400000)continue;
       const message=j.status==="cancellation_needed"?`Cancel your ticket from ${j.from} to ${j.to} for ${formatDay(j.date,{day:"numeric",month:"long",year:"numeric"})} through IRCTC, then confirm cancellation in RailWatch.`:`Book your train from ${j.from} to ${j.to} for ${formatDay(j.date,{day:"numeric",month:"long",year:"numeric"})}. Booking opens ${formatDay(bookingDay(j))} at ${bookingTimeLabel(j)}.`;
@@ -57,8 +69,8 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
   }return result;
 }
 /** What a reminder is about; booking and cancellation reminders have their own Telegram and email templates. */
-export type ReminderType="booking"|"cancellation"|"chart"|"pnr"|"tatkal";
-const REMINDER_TITLES:Record<ReminderType,string>={booking:"Booking Reminder",cancellation:"Cancellation Reminder",chart:"Chart Check",pnr:"PNR Check",tatkal:"Tatkal Backup"};
+export type ReminderType="booking"|"cancellation"|"chart"|"pnr"|"tatkal"|"countdown";
+const REMINDER_TITLES:Record<ReminderType,string>={booking:"Booking Reminder",cancellation:"Cancellation Reminder",chart:"Chart Check",pnr:"PNR Check",tatkal:"Tatkal Backup",countdown:"Booking Opens Soon"};
 /** How long finished reminder jobs are kept. */
 export const JOB_HISTORY_DAYS=90;
 /** Polls Telegram, refreshes workspaces, leases due reminders, and synchronizes calendars. */
