@@ -14,6 +14,7 @@ import { stationLabel } from "@/lib/journey-display";
 import { useStationName } from "./journey-detail";
 
 import { STATUS } from "./forms";
+import { OpeningSoon } from "./opening-soon";
 import s from "./planner.module.css";
 import t from "./today.module.css";
 
@@ -119,6 +120,7 @@ export function Dashboard({ planner, today, data, openJourney, createJourney, go
     </section>}
     <div className={t.grid}>
       <div className={t.column}>
+        <OpeningSoon journeys={bookingSoon} openBookingDay={openBookingDay} />
         {next ? <section className={t.card} aria-labelledby="today-next">
           <header className={t.cardHead}><h2 id="today-next" className={t.eyebrow}>Next trip · {daysBetween(today, next.date) === 0 ? "today" : `in ${daysBetween(today, next.date)} day${daysBetween(today, next.date) === 1 ? "" : "s"}`}</h2><span className={`${t.pill} ${next.status === "booked" ? t.pillBooked : t.pillPlanned}`}><i aria-hidden="true" />{STATUS[next.status]}{next.ticketStatus && next.ticketStatus !== "CNF" ? ` · ${next.ticketStatus}` : ""}</span></header>
           <div className={t.route}><Stop code={next.from} /><span aria-hidden="true" className={t.track} /><Stop code={next.to} /><span className={t.when}><b>{formatDay(next.date, { weekday: "short", day: "numeric", month: "short" })}</b><small>{(() => { const name = planner.rules.find(r => r.id === next.ruleId)?.name ?? "", leg = next.leg === "return" ? "Return" : next.ruleId ? "Onward" : ""; return [name, name.toLowerCase().includes(leg.toLowerCase()) ? "" : leg]; })().concat([ next.departureConfirmed && next.departure ? `${next.departure} IST` : ""]).filter(Boolean).join(" · ") || "One-off trip"}</small></span></div>
