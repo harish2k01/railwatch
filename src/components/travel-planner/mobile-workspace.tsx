@@ -2,7 +2,7 @@
 import {createContext,useContext,useSyncExternalStore, type ReactNode} from "react";
 import { useStationName } from "./journey-detail";
 import Link from "next/link";
-import { CalendarDays, CircleUserRound, Clock3, Files, House, LayoutList, Plus, Ticket, TriangleAlert, UmbrellaOff } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, CircleUserRound, Clock3, Files, House, LayoutList, Plus, Repeat, Ticket, TriangleAlert, UmbrellaOff } from "lucide-react";
 import {addDays,bookingDay,formatDay,todayIST,tripTiming,type Journey,type TicketAttachment} from "@/lib/travel-planner";
 import {berthLabel,stationLabel} from "@/lib/journey-display";
 import type {DashboardView} from "@/lib/planning-views";
@@ -59,6 +59,10 @@ export function MonthList<T>({items,date,render,className}:{items:T[];date:(item
   for(const item of items){const month=date(item).slice(0,7);const last=groups[groups.length-1];if(last?.month===month)last.items.push(item);else groups.push({month,items:[item]});}
   return <>{groups.map(g=><section key={g.month} aria-label={formatDay(`${g.month}-01`,{month:"long",year:"numeric"})}><h3 className={m.monthHead}>{formatDay(`${g.month}-01`,{month:"long",...(g.month.slice(0,4)!==todayIST().slice(0,4)?{year:"numeric"}:{})})}</h3><div className={className??m.list}>{g.items.map(render)}</div></section>)}</>;
 }
+/** Like MonthList, with groups chosen by the caller (Planned: open now, this week, later). */
+export function GroupedList<T>({groups,render,className}:{groups:{label:string;items:T[]}[];render:(item:T)=>ReactNode;className?:string}){
+  return <>{groups.map(g=><section key={g.label} aria-label={g.label}><h3 className={m.monthHead}>{g.label}</h3><div className={className??m.list}>{g.items.map(render)}</div></section>)}</>;
+}
 /** Station code with its directory name underneath (the name, not the code twice). */
 function MobileStop({code,end=false}:{code:string;end?:boolean}){const name=useStationName(stationLabel(code));return <span className={m.stop} data-end={end||undefined}><b>{stationLabel(code)}</b>{name&&<small>{name}</small>}</span>;}
 /** One horizontally scrolling "Do next" card (canvas NativeToday). */
@@ -84,17 +88,24 @@ function BoardingPass({j,open,view}:{j:Journey;open:()=>void;view?:()=>void}){
   </section>;
 }
 /** Today on phones (canvas NativeToday): large title, boarding-pass next trip, swipeable Do next cards, this week. */
-export function MobileHome({data,open,view,plan,go,skip,keep,today,attach}:{data:DashboardView;open:(j:Journey)=>void;view:(file:TicketAttachment)=>void;plan:()=>void;go:(status:string)=>void;skip?:(j:Journey)=>void;keep?:(j:Journey)=>void;today?:string;attach?:(j:Journey)=>void}){
+export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay}:{oneWay?:(j:Journey)=>void;data:DashboardView;open:(j:Journey)=>void;view:(file:TicketAttachment)=>void;plan:()=>void;go:(status:string)=>void;skip?:(j:Journey)=>void;keep?:(j:Journey)=>void;today?:string;attach?:(j:Journey)=>void}){
   const bell=useContext(MobileHeaderActions);
   const next=data.upcoming.find(j=>j.status==="booked")??data.upcoming[0];
   const pdf=next?.attachments?.find(file=>file.type==="application/pdf");
   const start=today||next?.date||"";
   const decisions=data.conflicts??[];
+  const warnings=data.warnings??{clashes:[],noReturn:[],waitlisted:[],bookMany:false};
+  const openNow=data.attention.filter(j=>j.status==="needs_booking"),cancelling=data.attention.filter(j=>j.status!=="needs_booking");
+  const route=(j:Journey)=>`${stationLabel(j.from)} → ${stationLabel(j.to)} · ${formatDay(j.date,{day:"numeric",month:"short"})}`;
   const short=(d:string)=>formatDay(d,{day:"numeric",month:"short"});
   const cards:ReactNode[]=[
     ...decisions.map(j=><DoCard key={"d"+j.id} tone="off" icon={<UmbrellaOff size={24} aria-hidden="true"/>} title="On your time off" lines={[`${stationLabel(j.from)} → ${stationLabel(j.to)} · ${short(j.date)}`,"Skip or keep?"]} open={()=>open(j)}>{(skip||keep)&&<span className={m.doActions}>{skip&&<button type="button" onClick={()=>skip(j)}>Skip</button>}{keep&&<button type="button" onClick={()=>keep(j)}>Keep</button>}</span>}</DoCard>),
     ...(next&&next.status==="booked"&&!pdf?[<DoCard key="t" tone="warn" icon={<Ticket size={24} aria-hidden="true"/>} title="Attach ticket" lines={[`${stationLabel(next.from)} → ${stationLabel(next.to)} · ${short(next.date)}`,"So it’s here offline"]} open={()=>attach?attach(next):open(next)}/>]:[]),
-    ...data.attention.map(j=><DoCard key={"a"+j.id} tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title={j.status==="cancellation_needed"?"Confirm cancellation":"Book now"} lines={[`${stationLabel(j.from)} → ${stationLabel(j.to)} · ${short(j.date)}`,j.status==="cancellation_needed"?"Cancelled on IRCTC?":"Booking window is open"]} open={()=>open(j)}/>),
+    ...cancelling.map(j=><DoCard key={"a"+j.id} tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title="Confirm cancellation" lines={[route(j),"Cancelled on IRCTC?"]} open={()=>open(j)}/>),
+    ...warnings.clashes.map(([a,b])=><DoCard key={"x"+a.id+b.id} tone="warn" icon={<ArrowLeftRight size={24} aria-hidden="true"/>} title="Trips overlap" lines={[route(a),route(b)]} open={()=>open(a)}/>),
+    ...warnings.noReturn.map(j=><DoCard key={"r"+j.id} tone="open" icon={<Repeat size={24} aria-hidden="true"/>} title="No return planned" lines={[route(j),"Nothing back within 30 days"]} open={()=>open(j)}>{oneWay&&<span className={m.doActions}><button type="button" onClick={()=>oneWay(j)}>One-Way</button></span>}</DoCard>),
+    ...(warnings.bookMany&&openNow.length?[<DoCard key="book-many" tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title={`Book ${data.totals.ready} trips`} lines={[`Soonest: ${route(openNow[0])}`,"Booking windows are open"]} open={()=>go("needs_booking")}/>]:openNow.map(j=><DoCard key={"a"+j.id} tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title="Book now" lines={[route(j),"Booking window is open"]} open={()=>open(j)}/>)),
+    ...warnings.waitlisted.map(j=><DoCard key={"w"+j.id} tone="warn" icon={<Ticket size={24} aria-hidden="true"/>} title={j.currentStatus??(j.ticketStatus==="RAC"?"RAC":"Waitlisted")} lines={[route(j),"Check the PNR"]} open={()=>open(j)}/>),
     ...data.bookingSoon.filter(j=>!data.attention.some(a=>a.id===j.id)).map(j=><DoCard key={"b"+j.id} tone="open" icon={<Clock3 size={24} aria-hidden="true"/>} title="Booking opens" lines={[formatDay(bookingDay(j),{weekday:"short",day:"numeric",month:"short"}),`${stationLabel(j.from)} → ${stationLabel(j.to)} · ${short(j.date)}`]} open={()=>open(j)}/>),
   ].slice(0,6);
   const week=start?data.upcoming.filter(j=>j.date>=start&&j.date<=addDays(start,6)&&j.id!==next?.id).slice(0,4):[];
