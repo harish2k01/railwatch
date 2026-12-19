@@ -12,7 +12,7 @@ describe("account planner policies",()=>{
   it("enforces shared booking days on tickets and plans",()=>{expect(validateWorkspace({...EMPTY_PLANNER,settings:{...EMPTY_PLANNER.settings,bookingWindowDays:30},journeys:[j]}).journeys[0].windowDays).toBe(30);});
   it("queues immutable reminder identities and respects overrides/archive/status",()=>{
     const now=new Date("2026-10-01T15:00:00Z");const planner={...EMPTY_PLANNER,journeys:[j]};
-    expect(reminderJobs(planner,now,undefined,["phone"])).toHaveLength(3);
+    expect(reminderJobs(planner,now,undefined,["phone"]).filter(r=>r.type==="booking")).toHaveLength(3);
     expect(reminderJobs({...planner,settings:{...planner.settings,whatsappEnabled:true,whatsappNumber:"+919876543210"}},now,undefined,["phone"])).toEqual(reminderJobs(planner,now,undefined,["phone"]));
     for(const patch of [{status:"booked" as const},{archivedAt:"2026-10-01"},{reminderOverride:{mode:"off" as const,times:[],clock:planner.settings.reminderClock}}])expect(reminderJobs({...planner,journeys:[{...j,...patch}]},now)).toEqual([]);
     expect(reminderJobs(planner,new Date("2026-10-04T00:00:00Z"),undefined,["phone"])).toHaveLength(3);

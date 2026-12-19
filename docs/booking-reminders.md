@@ -12,6 +12,10 @@ Apple push requests use IPv4 because the deployment's network has no usable IPv6
 
 Desktop journey clicks open editing directly. Mobile clicks retain a summary before editing. The phone calendar uses a week selector and daily agenda, with a date picker for other months. PDF tickets render pages vertically, loading pages near the viewport and retaining zoom, fit-width and download controls.
 
+## Booking countdown
+
+Settings → Reminder schedules → **Booking countdown** (on by default) sends a reminder 15 minutes before each booking window opens (07:45 IST for normal booking, 09:45 or 10:45 for Tatkal) by push and Telegram, so you can log in to IRCTC in time. It comes in addition to your own schedule, follows quiet hours and snoozes, and isn’t sent for trips whose reminders are turned off. In the last hour before a window opens, Today shows a live countdown with a link to Booking day.
+
 ## After booking: waitlisted and RAC tickets
 
 Booked trips that are still waitlisted or RAC get a chart-check reminder, PNR-check nudges and a Tatkal backup reminder. See [PNR status](pnr-status.md#waitlisted-and-rac-reminders).

@@ -138,7 +138,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
   it("plans normalized journey batches and updates device jobs without a content revision",async()=>{
     vi.stubEnv("RAILWATCH_NORMALIZED_STORAGE","true");const f=await fixture(),now=new Date(`${todayIST()}T09:00:00+05:30`);
     const journeys:Journey[]=Array.from({length:205},(_,i)=>({id:`scheduled-${String(i).padStart(3,"0")}`,from:"A",to:"B",date:addDays(todayIST(now),i<2?60:61),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""}));
-    const saved=await saveWorkspace(f.user.id,{...f.planner,journeys,settings:{...f.planner.settings,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
+    const saved=await saveWorkspace(f.user.id,{...f.planner,journeys,settings:{...f.planner.settings,bookingCountdown:false,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
     await prisma.railPush.create({data:{userId:f.user.id,endpointHash:randomUUID(),subscription:encryptSecret("{}")}});await processRailWatch(now);expect(await prisma.railJob.count({where:{userId:f.user.id,state:"SENT"}})).toBe(2);expect(await prisma.railJob.count({where:{userId:f.user.id,state:"PENDING"}})).toBe(203);
     await processRailWatch(now);expect(await prisma.railJob.count({where:{userId:f.user.id,state:"SENT"}})).toBe(2);
     const device=await prisma.railPush.findFirstOrThrow({where:{userId:f.user.id}});await processRailWatch(now);
@@ -177,7 +177,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
   it("snoozes across channels without consuming attempts, then delivers once after 24 hours",async()=>{
     pushDelivery.mockClear();const f=await fixture(),other=await fixture(),now=new Date(`${todayIST()}T04:00:00Z`);
     const journey:Journey={id:"snoozed",from:"A",to:"B",date:addDays(todayIST(now),60),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""};
-    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
+    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingCountdown:false,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
     await prisma.railPush.create({data:{userId:f.user.id,endpointHash:randomUUID(),subscription:encryptSecret("{}")}});
     await expect(setJourneySnooze(other.user.id,journey.id,30,now)).rejects.toThrow("Journey not found");
     await setJourneySnooze(f.user.id,journey.id,1440,now);await processRailWatch(now);
@@ -189,7 +189,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
   it("resumes deferred jobs without deleting history and rejects snoozing a booked journey",async()=>{
     const f=await fixture(),now=new Date(`${todayIST()}T04:00:00Z`);
     const journey:Journey={id:"resume",from:"A",to:"B",date:addDays(todayIST(now),60),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""};
-    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
+    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingCountdown:false,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
     await prisma.railPush.create({data:{userId:f.user.id,endpointHash:randomUUID(),subscription:encryptSecret("{}")}});await setJourneySnooze(f.user.id,journey.id,60,now);await processRailWatch(now);
     await setJourneySnooze(f.user.id,journey.id,30,new Date(now.getTime()+5*60000));
     expect((await prisma.railJob.findFirstOrThrow({where:{userId:f.user.id}})).dueAt.getTime()).toBe(now.getTime()+35*60000);
@@ -213,7 +213,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
   it("releases an abandoned final-attempt lease for operator review",async()=>{
     const f=await fixture(),now=new Date(`${todayIST()}T05:00:00Z`);await prisma.railPush.create({data:{userId:f.user.id,endpointHash:randomUUID(),subscription:encryptSecret("{}")}});
     const journey:Journey={id:"abandoned",from:"A",to:"B",date:addDays(todayIST(now),60),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""};
-    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
+    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingCountdown:false,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
     await processRailWatch(now);
     const job=await prisma.railJob.findFirstOrThrow({where:{userId:f.user.id,kind:"PUSH"}});
     await prisma.railJob.update({where:{id:job.id},data:{state:"SENDING",attempts:5,lease:"abandoned",leaseUntil:new Date(now.getTime()-1000)}});
@@ -226,7 +226,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
   it("records outage misses without a delivery burst and serializes explicit retries",async()=>{
     pushDelivery.mockClear();const f=await fixture(),now=new Date(`${todayIST()}T05:00:00Z`);
     const journey:Journey={id:"outage",from:"A",to:"B",date:addDays(todayIST(now),58),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""};
-    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
+    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingCountdown:false,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
     await prisma.railPush.create({data:{userId:f.user.id,endpointHash:randomUUID(),subscription:encryptSecret("{}")}});
     await processRailWatch(now);
     expect(pushDelivery).not.toHaveBeenCalled();
@@ -243,7 +243,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
   it("rejects recovery after booking and cancels an already queued retry after preferences change",async()=>{
     pushDelivery.mockClear();const f=await fixture(),now=new Date(`${todayIST()}T05:00:00Z`);
     const journey:Journey={id:"recovery-change",from:"A",to:"B",date:addDays(todayIST(now),58),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""};
-    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
+    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingCountdown:false,bookingSchedule:[{daysBefore:0,time:"08:00"}]}},f.revision);
     await prisma.railPush.create({data:{userId:f.user.id,endpointHash:randomUUID(),subscription:encryptSecret("{}")}});
     await processRailWatch(now);
     const job=await prisma.railJob.findFirstOrThrow({where:{userId:f.user.id,kind:"PUSH"}});
@@ -269,7 +269,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
   it("leases each opted-in device once and cancels reminders when a journey is booked",async()=>{
     pushDelivery.mockClear();const f=await fixture(),now=new Date(`${todayIST()}T03:00:00Z`);
     const journey:Journey={id:"push-journey",from:"A",to:"B",date:addDays(todayIST(now),60),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""};
-    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,reminderTimes:["opening"]}},f.revision);
+    await saveWorkspace(f.user.id,{...f.planner,journeys:[journey],settings:{...f.planner.settings,bookingCountdown:false,reminderTimes:["opening"]}},f.revision);
     await prisma.railPush.createMany({data:[1,2].map(n=>({id:`${f.user.id}-${n}`,userId:f.user.id,endpointHash:randomUUID(),subscription:encryptSecret("{}")}))});
     await Promise.all([processRailWatch(now),processRailWatch(now)]);
     expect(pushDelivery).toHaveBeenCalledTimes(2);

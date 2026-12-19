@@ -1,0 +1,9 @@
+.card{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:var(--rw-attention-bg);border:1px solid var(--rw-attention);color:var(--rw-attention-ink)}
+.icon{flex:0 0 auto}
+.text{flex:1 1 200px;min-width:0}
+.text h2{margin:0;font-size:16px;font-weight:700}
+.text p{margin:2px 0 0;font-size:14px}
+.timer{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.action{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.action:focus-visible{outline:2px solid var(--rw-focus);outline-offset:2px}
+@media(max-width:480px){.timer{font-size:24px}.action{flex:1 1 100%}}
