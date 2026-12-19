@@ -73,7 +73,7 @@ describe("PNR nudges and the Tatkal backup", () => {
 
 describe("reminder jobs", () => {
   const now = new Date("2027-01-08T00:00:00.000Z");
-  const planner = { ...EMPTY_PLANNER, journeys: [trip()] };
+  const planner = { ...EMPTY_PLANNER, journeys: [trip()], settings: { ...EMPTY_PLANNER.settings, checklistNudge: false } };
   it("plan PNR, chart and Tatkal reminders by push, not email", () => {
     const jobs = reminderJobs({ ...planner, settings: { ...planner.settings, emailEnabled: true } }, now, "a@example.invalid", ["phone"]);
     expect(jobs.map(j => j.type).sort()).toEqual(["chart", "pnr", "pnr", "pnr", "tatkal"]);

@@ -2,8 +2,9 @@
 import {createContext,useContext,useSyncExternalStore, type ReactNode} from "react";
 import { useStationName } from "./journey-detail";
 import {OpeningSoon} from "./opening-soon";
+import {checklistLeft,showsChecklist,type Checklist} from "@/lib/checklists";
 import Link from "next/link";
-import { ArrowLeftRight, CalendarDays, CircleUserRound, Clock3, Files, House, LayoutList, Plus, Repeat, Ticket, TriangleAlert, UmbrellaOff } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, ListChecks, CircleUserRound, Clock3, Files, House, LayoutList, Plus, Repeat, Ticket, TriangleAlert, UmbrellaOff } from "lucide-react";
 import {addDays,bookingDay,formatDay,todayIST,tripTiming,type Journey,type TicketAttachment} from "@/lib/travel-planner";
 import {berthLabel,stationLabel} from "@/lib/journey-display";
 import type {DashboardView} from "@/lib/planning-views";
@@ -89,7 +90,7 @@ function BoardingPass({j,open,view}:{j:Journey;open:()=>void;view?:()=>void}){
   </section>;
 }
 /** Today on phones (canvas NativeToday): large title, boarding-pass next trip, swipeable Do next cards, this week. */
-export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay,bookingDay:openBookingDay}:{bookingDay?:(j:Journey)=>void;oneWay?:(j:Journey)=>void;data:DashboardView;open:(j:Journey)=>void;view:(file:TicketAttachment)=>void;plan:()=>void;go:(status:string)=>void;skip?:(j:Journey)=>void;keep?:(j:Journey)=>void;today?:string;attach?:(j:Journey)=>void}){
+export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay,bookingDay:openBookingDay,checklists}:{checklists?:Checklist[];bookingDay?:(j:Journey)=>void;oneWay?:(j:Journey)=>void;data:DashboardView;open:(j:Journey)=>void;view:(file:TicketAttachment)=>void;plan:()=>void;go:(status:string)=>void;skip?:(j:Journey)=>void;keep?:(j:Journey)=>void;today?:string;attach?:(j:Journey)=>void}){
   const bell=useContext(MobileHeaderActions);
   const next=data.upcoming.find(j=>j.status==="booked")??data.upcoming[0];
   const pdf=next?.attachments?.find(file=>file.type==="application/pdf");
@@ -102,6 +103,7 @@ export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay
   const cards:ReactNode[]=[
     ...decisions.map(j=><DoCard key={"d"+j.id} tone="off" icon={<UmbrellaOff size={24} aria-hidden="true"/>} title="On your time off" lines={[`${stationLabel(j.from)} → ${stationLabel(j.to)} · ${short(j.date)}`,"Skip or keep?"]} open={()=>open(j)}>{(skip||keep)&&<span className={m.doActions}>{skip&&<button type="button" onClick={()=>skip(j)}>Skip</button>}{keep&&<button type="button" onClick={()=>keep(j)}>Keep</button>}</span>}</DoCard>),
     ...(next&&next.status==="booked"&&!pdf?[<DoCard key="t" tone="warn" icon={<Ticket size={24} aria-hidden="true"/>} title="Attach ticket" lines={[`${stationLabel(next.from)} → ${stationLabel(next.to)} · ${short(next.date)}`,"So it’s here offline"]} open={()=>attach?attach(next):open(next)}/>]:[]),
+    ...(next&&start&&showsChecklist(next,start)&&checklistLeft({checklists},next).length?[<DoCard key="pack" tone="open" icon={<ListChecks size={24} aria-hidden="true"/>} title="Before you go" lines={[`${checklistLeft({checklists},next).length} ${checklistLeft({checklists},next).length===1?"item":"items"} left`,checklistLeft({checklists},next).slice(0,2).join(", ")]} open={()=>open(next)}/>]:[]),
     ...cancelling.map(j=><DoCard key={"a"+j.id} tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title="Confirm cancellation" lines={[route(j),"Cancelled on IRCTC?"]} open={()=>open(j)}/>),
     ...warnings.clashes.map(([a,b])=><DoCard key={"x"+a.id+b.id} tone="warn" icon={<ArrowLeftRight size={24} aria-hidden="true"/>} title="Trips overlap" lines={[route(a),route(b)]} open={()=>open(a)}/>),
     ...warnings.noReturn.map(j=><DoCard key={"r"+j.id} tone="open" icon={<Repeat size={24} aria-hidden="true"/>} title="No return planned" lines={[route(j),"Nothing back within 30 days"]} open={()=>open(j)}>{oneWay&&<span className={m.doActions}><button type="button" onClick={()=>oneWay(j)}>One-Way</button></span>}</DoCard>),

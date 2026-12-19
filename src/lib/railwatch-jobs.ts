@@ -20,6 +20,7 @@ import { applyAccountSettings } from "./railwatch-store";
 import { scheduledReminders,bookingTimeLabel,bookingInstant,todayIST,formatDay,bookingDay,type Journey,type Planner } from "./travel-planner";
 import { syncGoogleCalendars } from "./railwatch-google";
 import { chartTime, effectiveTicketStatus, pnrNudgeTimes, tatkalBackupAt } from "./pnr-status";
+import { checklistLeft, checklistNudgeAt } from "./checklists";
 import { pollMailboxes } from "./ticket-mail";
 /** Builds durable reminder identities and due times from active journey preferences. */
 /** When to send the chart-check reminder: 4 hours before a confirmed departure, for booked RAC or waitlisted tickets only. */
@@ -51,6 +52,11 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
           const identity=JSON.stringify([`${j.id}:${type}`,j.pnr,j.date,dueAt.toISOString(),kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?planner.settings.telegramProviderId:""]);
           result.push({type,key:createHash("sha256").update(identity).digest("hex"),kind,dueAt,journeyId:j.id,message,deviceId});}}
     }
+    // The evening before a booked trip, while checklist items are still open (setting: checklistNudge).
+    const packAt=planner.settings.checklistNudge!==false&&!j.archivedAt?checklistNudgeAt(j):undefined,left=packAt?checklistLeft(planner,j):[];
+    if(packAt&&left.length&&packAt.getTime()>now.getTime()-3600000)for(const channel of channels.filter(c=>c!=="EMAIL")){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
+      const identity=JSON.stringify([`${j.id}:checklist`,j.date,kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?[planner.settings.telegramProviderId,planner.settings.telegramChatId]:""]);
+      result.push({type:"checklist",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:packAt,journeyId:j.id,message:`${left.length} ${left.length===1?"item":"items"} left on your checklist for ${j.from} to ${j.to} tomorrow: ${left.slice(0,4).join(", ")}${left.length>4?", …":""}.`,deviceId});}
     if(j.archivedAt||!["needs_booking","cancellation_needed"].includes(j.status)||j.date<todayIST(now))continue;
     // A heads-up 15 minutes before the window opens (setting: bookingCountdown), unless this trip's reminders are off.
     const opensAt=countdownAt(planner,j);
@@ -69,8 +75,8 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
   }return result;
 }
 /** What a reminder is about; booking and cancellation reminders have their own Telegram and email templates. */
-export type ReminderType="booking"|"cancellation"|"chart"|"pnr"|"tatkal"|"countdown";
-const REMINDER_TITLES:Record<ReminderType,string>={booking:"Booking Reminder",cancellation:"Cancellation Reminder",chart:"Chart Check",pnr:"PNR Check",tatkal:"Tatkal Backup",countdown:"Booking Opens Soon"};
+export type ReminderType="booking"|"cancellation"|"chart"|"pnr"|"tatkal"|"countdown"|"checklist";
+const REMINDER_TITLES:Record<ReminderType,string>={booking:"Booking Reminder",cancellation:"Cancellation Reminder",chart:"Chart Check",pnr:"PNR Check",tatkal:"Tatkal Backup",countdown:"Booking Opens Soon",checklist:"Checklist"};
 /** How long finished reminder jobs are kept. */
 export const JOB_HISTORY_DAYS=90;
 /** Polls Telegram, refreshes workspaces, leases due reminders, and synchronizes calendars. */

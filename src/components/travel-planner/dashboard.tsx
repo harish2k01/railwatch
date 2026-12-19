@@ -15,6 +15,7 @@ import { useStationName } from "./journey-detail";
 
 import { STATUS } from "./forms";
 import { OpeningSoon } from "./opening-soon";
+import { checklistLeft, showsChecklist } from "@/lib/checklists";
 import s from "./planner.module.css";
 import t from "./today.module.css";
 
@@ -125,6 +126,7 @@ export function Dashboard({ planner, today, data, openJourney, createJourney, go
           <header className={t.cardHead}><h2 id="today-next" className={t.eyebrow}>Next trip · {daysBetween(today, next.date) === 0 ? "today" : `in ${daysBetween(today, next.date)} day${daysBetween(today, next.date) === 1 ? "" : "s"}`}</h2><span className={`${t.pill} ${next.status === "booked" ? t.pillBooked : t.pillPlanned}`}><i aria-hidden="true" />{STATUS[next.status]}{next.ticketStatus && next.ticketStatus !== "CNF" ? ` · ${next.ticketStatus}` : ""}</span></header>
           <div className={t.route}><Stop code={next.from} /><span aria-hidden="true" className={t.track} /><Stop code={next.to} /><span className={t.when}><b>{formatDay(next.date, { weekday: "short", day: "numeric", month: "short" })}</b><small>{(() => { const name = planner.rules.find(r => r.id === next.ruleId)?.name ?? "", leg = next.leg === "return" ? "Return" : next.ruleId ? "Onward" : ""; return [name, name.toLowerCase().includes(leg.toLowerCase()) ? "" : leg]; })().concat([ next.departureConfirmed && next.departure ? `${next.departure} IST` : ""]).filter(Boolean).join(" · ") || "One-off trip"}</small></span></div>
           {next.status === "booked" && <TicketFacts j={next} />}
+          {showsChecklist(next, today) && checklistLeft(planner, next).length > 0 && <div className={t.nudge}><CheckCheck size={20} aria-hidden="true" /><span>{checklistLeft(planner, next).length} {checklistLeft(planner, next).length === 1 ? "item" : "items"} left on your checklist: {checklistLeft(planner, next).slice(0, 3).join(", ")}{checklistLeft(planner, next).length > 3 ? ", …" : ""}</span><button type="button" className={s.secondary} onClick={() => openJourney(next)}>Open Checklist</button></div>}
           {suggestPnrCheck(next, today) && <div className={t.nudge}><Ticket size={20} aria-hidden="true" /><span>Travel is close. Check the PNR for the latest status, chart and berth.</span><button type="button" className={s.secondary} onClick={() => openJourney(next)}>Check PNR</button></div>}
           {next.status === "booked" && !next.attachments?.length && <div className={t.nudge}><AlertTriangle size={20} aria-hidden="true" /><span>No ticket attached. Add it now so the train, coach and PNR are here on the day.</span>{attachTicket && <button type="button" className={s.primary} onClick={() => attachTicket(next)}>Attach ticket</button>}</div>}
           <div className={t.actions}><button type="button" className={s.secondary} onClick={() => openJourney(next)}>Open journey</button></div>

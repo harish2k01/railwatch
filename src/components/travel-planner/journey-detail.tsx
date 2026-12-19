@@ -15,6 +15,8 @@ import { useMobileWorkspace } from "./mobile-workspace";
 import s from "./planner.module.css";
 import d from "./journey-detail.module.css";
 import { PnrStatus } from "./pnr-status";
+import { TripChecklist } from "./trip-checklist";
+import { showsChecklist, type Checklist } from "@/lib/checklists";
 
 /** Resolves a station code to its directory name, once the directory has loaded. */
 export function useStationName(code: string) {
@@ -26,8 +28,8 @@ export function useStationName(code: string) {
 /** Read-first journey panel (plan 2.2): stages, ticket, details, reminders and notes; edits sit behind ⋯. */
 const PILL: Record<Journey["status"], string> = { needs_booking: "Planned", booked: "Booked", skipped: "Skipped", cancellation_needed: "To cancel", cancelled: "Cancelled", completed: "Travelled" };
 
-export function JourneyDetail({ bookAgain, setOneWay, pnrSaved, skip, restore, attachFile, journey: j, today, routine, reminders, uploadsEnabled, edit, attach, view, cancel, remove, bookingDay }: {
-  bookAgain?: () => void; setOneWay?: (oneWay: boolean) => void; pnrSaved: (journey: Journey) => void; bookingDay?: () => void; attachFile?: (file: File) => void; skip?: () => void; restore?: () => void;
+export function JourneyDetail({ checklists, saveJourney, bookAgain, setOneWay, pnrSaved, skip, restore, attachFile, journey: j, today, routine, reminders, uploadsEnabled, edit, attach, view, cancel, remove, bookingDay }: {
+  checklists?: Checklist[]; saveJourney?: (j: Journey) => Promise<boolean>; bookAgain?: () => void; setOneWay?: (oneWay: boolean) => void; pnrSaved: (journey: Journey) => void; bookingDay?: () => void; attachFile?: (file: File) => void; skip?: () => void; restore?: () => void;
   journey: Journey; today: string; routine?: string; reminders: string; uploadsEnabled: boolean;
   edit: () => void; attach: () => void; view: (file: TicketAttachment) => void; cancel: () => void; remove?: () => void;
 }) {
@@ -68,6 +70,7 @@ export function JourneyDetail({ bookAgain, setOneWay, pnrSaved, skip, restore, a
       <dl className={d.grid}>{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd data-empty={!value || undefined}>{value || "Not set"}</dd></div>)}</dl>
       {(j.statusLog?.length ?? 0) > 0 && <p className={d.note}>Status history: {j.statusLog!.map(x => x.status).join(" → ")}</p>}
     </section>
+    {saveJourney && showsChecklist(j, today) && <TripChecklist journey={j} checklists={checklists} save={saveJourney} />}
     {j.pnr && <PnrStatus key={j.id+j.pnr} journey={j} saved={pnrSaved}/>}
     <section aria-labelledby="journey-reminders" className={d.section}>
       <h3 id="journey-reminders">{mobile ? "Reminders & notes" : "Reminders"}</h3>
