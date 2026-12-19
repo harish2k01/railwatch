@@ -1,0 +1,7 @@
+.sheet{display:grid;gap:16px}
+.summary{display:grid;gap:4px;padding:14px 16px;border-radius:14px;background:var(--rw-surface-2);border:1px solid var(--rw-line)}
+.summary b{font-size:18px}
+.summary span{color:var(--rw-muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px}
+.chips button[aria-pressed="true"]{background:var(--rw-brand);color:var(--rw-brand-ink);border-color:var(--rw-brand)}
