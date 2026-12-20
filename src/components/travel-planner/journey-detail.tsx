@@ -74,7 +74,7 @@ export function JourneyDetail({ checklists, saveJourney, bookAgain, setOneWay, p
     {j.pnr && <PnrStatus key={j.id+j.pnr} journey={j} saved={pnrSaved}/>}
     <section aria-labelledby="journey-reminders" className={d.section}>
       <h3 id="journey-reminders">{mobile ? "Reminders & notes" : "Reminders"}</h3>
-      <div className={d.line}><span>{j.status === "cancellation_needed" ? "Cancellation follow-up" : "Booking reminders"}</span><span className={d.note}>{reminders}</span></div>
+      {["needs_booking", "cancellation_needed"].includes(j.status) && <div className={d.line}><span>{j.status === "cancellation_needed" ? "Cancellation follow-up" : "Booking reminders"}</span><span className={d.note}>{reminders}</span></div>}
       <div className={d.line}><span>Notes</span>{j.notes ? <span className={d.noteText}>{j.notes}</span> : <button type="button" className={d.link} onClick={edit}>Add note</button>}</div>
       <p className={s.help}>Book or cancel through IRCTC. RailWatch records your plans.</p>
     </section>
