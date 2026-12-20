@@ -34,7 +34,7 @@ try{
   assert.equal((await api('/api/railwatch/profile','patch',{name:'Foreign',userId:'another-user'})).status(),400);
 
   // No profile: the sidebar shows Settings, not a name.
-  await expect(page.getByRole('button',{name:'Open settings menu'})).toContainText('Settings');
+  await expect(page.getByRole('button',{name:'Open settings menu'}).first()).toContainText('Settings');
   await page.goto(url+'/settings');await expect(page).toHaveURL(/\/settings/);
   const drawer=page.getByRole('dialog',{name:'User settings'});await page.getByRole('textbox',{name:'Email',exact:true}).fill(email);await page.getByRole('button',{name:'Save email'}).click();await expect(page.getByRole('status').filter({hasText:'Reminder email saved'})).toBeVisible();
 
