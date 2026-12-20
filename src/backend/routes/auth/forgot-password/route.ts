@@ -1,3 +1,4 @@
+import { assertAccounts } from "@/lib/auth";
 import { z } from "zod";
 import { createAccountToken } from "@/lib/account-tokens";
 import { assertSameOrigin, jsonData, parseJson, routeError } from "@/lib/http";
@@ -10,7 +11,7 @@ const genericMessage = "If that account exists, a password reset link has been s
 
 /** Creates an expiring reset link without disclosing whether the email has an account. */
 export async function POST(request: Request) {
-  try {
+  try { assertAccounts();
     assertSameOrigin(request);
     await enforceRateLimit(request, "auth:forgot", 5, 60 * 60_000);
     const { email } = await parseJson(request, schema, 2_048);

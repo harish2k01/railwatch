@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { writeAudit } from "@/lib/audit";
-import { createSession } from "@/lib/auth";
+import { createSession, assertAccounts } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ApiError, assertSameOrigin, jsonData, parseJson, routeError } from "@/lib/http";
 import { verifyPassword } from "@/lib/passwords";
@@ -10,7 +10,7 @@ const schema = z.object({ email: z.string().trim().email(), password: z.string()
 
 /** Verifies account credentials and creates a rate-limited secure session. */
 export async function POST(request: Request) {
-  try {
+  try { assertAccounts();
     assertSameOrigin(request);
     const input = await parseJson(request, schema, 4_096);
     const email = input.email.toLowerCase();
