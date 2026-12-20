@@ -26,20 +26,8 @@ async function send(to: string, subject: string, text: string, action?:{label:st
   }catch(error){const e=error as {code?:string;command?:string;responseCode?:number};logger.error("smtp.failed",{code:e.code,command:e.command,responseCode:e.responseCode,reason:smtpFailureReason(error)});throw error;}finally{transporter.close();}
 }
 
-/** Sends an expiring invitation link to the created account. */
-export function sendInvitationEmail(email: string, token: string) {
-  const url = `${appUrl()}/set-password?token=${encodeURIComponent(token)}&type=invitation`;
-  return send(email, "Set up your RailWatch account", "An administrator created a RailWatch account for you. Choose a password to start planning journeys and get reminded before booking opens.\n\nThis one-time link expires in 24 hours.",{label:"Set Up Account",url},{kicker:"Welcome",tone:"account",title:"You’re Invited to RailWatch",preheader:"Set your password to start using RailWatch."});
-}
-
-/** Sends a one-use password-reset link without disclosing account credentials. */
-export function sendPasswordResetEmail(email: string, token: string) {
-  const url = `${appUrl()}/set-password?token=${encodeURIComponent(token)}&type=reset`;
-  return send(email, "Reset your RailWatch password", "A password reset was requested for your account. Choose a new password with the button below.\n\nThe link expires in 30 minutes and works once. If you didn’t ask for this, ignore this email; your password stays the same.",{label:"Reset Password",url},{kicker:"Security",tone:"account",title:"Reset Your Password",preheader:"Choose a new RailWatch password. The link expires in 30 minutes."});
-}
-
-/** Tests delivery to the signed-in administrator through the saved SMTP settings. */
-export function sendTestEmail(email:string){return send(email,"RailWatch email test","Your email connection is working. RailWatch can now send invitations, password resets and booking reminders.",{label:"Open RailWatch",url:appUrl()},{kicker:"Email Test",tone:"info",title:"Email Is Working",preheader:"Your RailWatch email settings are working."});}
+/** Tests delivery to the owner through the saved SMTP settings. */
+export function sendTestEmail(email:string){return send(email,"RailWatch email test","Your email connection is working. RailWatch can now send booking reminders and email verification links.",{label:"Open RailWatch",url:appUrl()},{kicker:"Email Test",tone:"info",title:"Email Is Working",preheader:"Your RailWatch email settings are working."});}
 
 /** Maps SMTP protocol failures to actionable messages without exposing credentials or recipient addresses. */
 export function smtpFailureReason(error:unknown){const e=error as {code?:string;command?:string;responseCode?:number};if(e.code==="EENVELOPE"&&e.command==="MAIL FROM")return "SMTP rejected the sender address. Set Sender to an address or verified alias allowed by your SMTP account.";if(e.code==="EAUTH")return "SMTP authentication failed. Check the username and password.";if(e.code==="ETIMEDOUT")return "SMTP timed out. Check the host, port, and network access.";if(e.code==="ESOCKET")return "Could not connect to SMTP. Check the host, port, and TLS settings.";return "SMTP did not accept the test email. Check the saved connection, sender address, and recipient.";}

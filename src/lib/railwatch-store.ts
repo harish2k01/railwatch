@@ -53,7 +53,6 @@ export async function saveWorkspace(userId: string, value: unknown, revision: nu
   const input=plannerSchema.parse(value);
   if(partial){await loadWorkspaceMetadata(userId);const mode=await prisma.railWorkspace.findUnique({where:{userId},select:{storageVersion:true}});if(mode?.storageVersion===2)return saveNormalizedPatch(userId,input,revision,base,policy,telegramProviderId);}
   if(input.settings.emailEnabled&&!policy.remindersEnabled)throw new ApiError(403,"Booking reminders are disabled by the administrator.","FEATURE_DISABLED");
-  if(input.settings.whatsappEnabled&&(!policy.whatsappEnabled||!policy.remindersEnabled))throw new ApiError(403,"WhatsApp reminders are not available.","FEATURE_DISABLED");
   let deletedFiles=0;const result=await prisma.$transaction(async tx => {
     await lock(tx,userId); const user=await tx.user.findUniqueOrThrow({where:{id:userId}});const telegram=await tx.railTelegram.findUnique({where:{userId}});
     let planner=validateWorkspace(applyAccountSettings(input,policy,user.phoneNumber??"",telegram,telegramProviderId));

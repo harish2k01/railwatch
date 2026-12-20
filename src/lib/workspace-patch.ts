@@ -11,7 +11,7 @@ import type {FeaturePolicy} from "./feature-policy";
 /** Merges a partial edit and writes only changed journey rows and changed account metadata. */
 export async function saveNormalizedPatch(userId:string,input:Planner,revision:number,base:unknown,policy:FeaturePolicy,telegramProviderId?:string){
   if(!base)throw new ApiError(409,"Reload the latest workspace before saving.","VERSION_CONFLICT");
-  if(input.settings.emailEnabled&&!policy.remindersEnabled||input.settings.whatsappEnabled&&(!policy.whatsappEnabled||!policy.remindersEnabled))throw new ApiError(403,"These reminders are disabled by the administrator.","FEATURE_DISABLED");
+  if(input.settings.emailEnabled&&!policy.remindersEnabled)throw new ApiError(403,"These reminders are disabled by the administrator.","FEATURE_DISABLED");
   const originalInput=plannerSchema.parse(base),ids=[...new Set([...originalInput.journeys,...input.journeys].map(j=>j.id))];
   return prisma.$transaction(async tx=>{
     await tx.$queryRaw`SELECT id FROM "User" WHERE id=${userId} FOR UPDATE`;
