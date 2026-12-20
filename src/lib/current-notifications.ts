@@ -8,6 +8,8 @@ import { reminderJobs, type ReminderType } from "./railwatch-jobs";
 import { effectiveTicketStatus } from "./pnr-status";
 import { checklistLeft } from "./checklists";
 
+/** Days a bell entry stays before it is cleared. */
+export const BELL_DAYS=7;
 const BELL_TYPES=new Set<ReminderType>(["chart","pnr","tatkal","countdown","checklist"]);
 /** Booked trips whose bell entries stay until resolved: still waitlisted or RAC, or with checklist items open. */
 export function bellActive(planner:Planner,j:Journey){return j.status==="booked"&&(["WL","RAC"].includes(effectiveTicketStatus(j)??"")||checklistLeft(planner,j).length>0);}
@@ -57,11 +59,14 @@ export async function clearCurrentNotifications(userId:string,id?:string){
 
 /** Dismisses bell entries whose journey is not in `active` (journeys still needing booking or cancellation), and duplicates of the same journey (older first). */
 export async function clearResolvedNotifications(tx:Prisma.TransactionClient,userId:string,active:Set<string>,now:Date){
-  const open=await tx.railNotification.findMany({where:{userId,dismissedAt:null,payload:{not:null}},orderBy:[{createdAt:"desc"},{id:"desc"}],select:{id:true,payload:true},take:500});
+  const open=await tx.railNotification.findMany({where:{userId,dismissedAt:null,payload:{not:null}},orderBy:[{createdAt:"desc"},{id:"desc"}],select:{id:true,payload:true,createdAt:true},take:500});
+  // The bell is for what is new: entries older than a week are cleared (Today still lists the trips), and repeated instance alerts show once.
+  const old=now.getTime()-BELL_DAYS*86400000,messages=new Set<string>();
   if(!open.length)return;
   const seen=new Set<string>(),stale:string[]=[];
-  for(const row of open){let journeyId="";try{journeyId=JSON.parse(decryptSecret(row.payload)!).journeyId??"";}catch{/* unreadable: leave it */continue;}
-    if(!journeyId)continue; // instance alerts (admins) are not tied to a journey
+  for(const row of open){let journeyId="",message="";try{const c=JSON.parse(decryptSecret(row.payload)!);journeyId=c.journeyId??"";message=c.message??"";}catch{/* unreadable: leave it */continue;}
+    if(row.createdAt.getTime()<old){stale.push(row.id);continue;}
+    if(!journeyId){if(messages.has(message))stale.push(row.id);else messages.add(message);continue;} // instance alerts (admins) are not tied to a journey
     if(!active.has(journeyId)||seen.has(journeyId))stale.push(row.id);else seen.add(journeyId);}
   if(stale.length)await tx.railNotification.updateMany({where:{userId,id:{in:stale}},data:{payload:null,dismissedAt:now}});
 }

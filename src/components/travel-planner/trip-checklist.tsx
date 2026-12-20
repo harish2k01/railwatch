@@ -35,6 +35,6 @@ export function TripChecklist({ journey, checklists, save }: { journey: Journey;
       <input aria-label="Add an item for this trip" placeholder="Add an item for this trip" maxLength={100} value={draft} onChange={e => setDraft(e.target.value)} />
       <button type="submit" className={s.secondary} disabled={!draft.trim()}>Add</button>
     </form>
-    <p className={d.note}>Lists live in Settings › Preferences › Checklists.</p>
+    <p className={d.note}>Edit your lists in Settings › Trips & days off › Checklists.</p>
   </section>;
 }
