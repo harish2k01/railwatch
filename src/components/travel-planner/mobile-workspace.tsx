@@ -129,7 +129,7 @@ export function MobileMore({name,admin,missingTickets,hints={},openSettings,them
   const bell=useContext(MobileHeaderActions);
   const item=(href:string,label:string,value?:ReactNode,last?:boolean)=><Link className={m.moreItem} data-last={last||undefined} href={href} onClick={close}>{label}{value!==undefined&&<span className={m.moreValue}>{value}</span>}</Link>;
   return <div className={m.more}>
-    <div className={m.moreTop}><button type="button" className={m.moreHead} aria-label="User settings" onClick={openSettings}><span className={m.avatar} aria-hidden="true">{(name.trim()[0]??"?").toUpperCase()}</span><span><h1>{name}</h1><small>Profile and settings</small></span></button><div className={m.titleActions}>{bell}</div></div>
+    <div className={m.moreTop}><button type="button" className={m.moreHead} aria-label="User settings" onClick={openSettings}><span><h1>You</h1><small>Settings</small></span></button><div className={m.titleActions}>{bell}</div></div>
     <nav aria-label="More destinations">
       <h2 className={m.moreGroup}>Plan</h2>
       <div className={m.moreCard}>{item("/calendar","Calendar")}{item("/time-off","Time off",hints.timeOff)}{item("/routines","Routines",hints.routines)}{item("/tickets","Tickets",missingTickets?<b className={m.moreWarn}>{missingTickets} missing</b>:undefined)}{item("/spend","Stats",undefined,true)}</div>

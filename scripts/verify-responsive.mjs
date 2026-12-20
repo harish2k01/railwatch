@@ -6,7 +6,7 @@ import {expect} from './browser-expect.mjs';
 
 /** Exercises the populated test account at phone, tablet and desktop widths in both themes. */
 /** Opens user settings: More → User settings on phones (Today has no top bar), the profile menu otherwise. */
-async function openUserSettings(page){const profile=page.getByRole("button",{name:"Open profile menu",exact:true});if(await profile.isVisible()){await page.goto(new URL("/settings",page.url()).href);return;}if(!(await page.getByRole("navigation",{name:"More destinations"}).isVisible()))await page.getByRole("navigation",{name:"Mobile navigation"}).getByRole("button",{name:"You",exact:true}).click();await page.getByRole("button",{name:"User settings",exact:true}).click();}
+async function openUserSettings(page){const profile=page.getByRole("button",{name:"Open settings menu",exact:true}).first();if(await profile.isVisible()){await page.goto(new URL("/settings",page.url()).href);return;}if(!(await page.getByRole("navigation",{name:"More destinations"}).isVisible()))await page.getByRole("navigation",{name:"Mobile navigation"}).getByRole("button",{name:"You",exact:true}).click();await page.getByRole("button",{name:"User settings",exact:true}).click();}
 export async function verifyResponsive({page,api,url}) {
   const curve=createECDH('prime256v1');curve.generateKeys();
   const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/railwatch-isolated-test',keys:{p256dh:curve.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url')}};
@@ -59,7 +59,7 @@ export async function verifyResponsive({page,api,url}) {
         await openUserSettings(page);
         const drawer=page.getByRole('dialog',{name:'User settings',exact:true});
         const bounds=await drawer.boundingBox();assert.ok(bounds.width>=width-1,'Settings fills the phone');
-        if(width===390){await page.setViewportSize({width:1482,height:876});await expect(page.getByRole('dialog')).toHaveCount(1);await expect(drawer.getByLabel('Username',{exact:true})).toBeVisible();await drawer.getByLabel('Username',{exact:true}).focus();await expect(drawer.getByLabel('Username',{exact:true})).toBeFocused();await page.setViewportSize({width,height:844});await expect(drawer.getByRole('navigation',{name:'Settings sections'})).toBeVisible();}
+        if(width===390){await page.setViewportSize({width:1482,height:876});await expect(page.getByRole('dialog')).toHaveCount(1);const firstTab=drawer.getByRole('tab',{name:'Reminder email',exact:true}).or(drawer.getByRole('button',{name:'Reminder email',exact:true})).first();await expect(firstTab).toBeVisible();await firstTab.focus();await expect(firstTab).toBeFocused();await page.setViewportSize({width,height:844});await expect(drawer.getByRole('navigation',{name:'Settings sections'})).toBeVisible();}
         for(const tab of await drawer.getByRole('navigation',{name:'Settings sections'}).getByRole('button').all()){const box=await tab.boundingBox();assert.ok(box.x>=bounds.x&&box.x+box.width<=bounds.x+bounds.width+1,'Settings sections fit phone');}
         await drawer.getByRole('button',{name:'Close user settings',exact:true}).click();
         await page.goto(url+'/journeys');await page.getByRole('button',{name:/Open journey/}).first().click();
@@ -117,18 +117,18 @@ export async function verifyResponsive({page,api,url}) {
   }
   await page.setViewportSize({width:390,height:844});await page.goto(url+'/');
   await openUserSettings(page);
-  const guardedSettings=page.getByRole('dialog');await guardedSettings.getByRole('button',{name:'Profile',exact:true}).click();
-  const username=guardedSettings.getByRole('textbox',{name:'Username',exact:true}),originalName=await username.inputValue();await username.fill(originalName+' edited');
+  const guardedSettings=page.getByRole('dialog');await guardedSettings.getByRole('button',{name:'Reminder email',exact:true}).click();
+  const username=guardedSettings.getByRole('textbox',{name:'Email',exact:true}),originalName=await username.inputValue();await username.fill('edited.'+originalName);
   page.removeAllListeners('dialog');let settingsWarnings=0;page.on('dialog',async d=>{settingsWarnings++;await d.dismiss();});
-  await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();await expect(username).toHaveValue(originalName+' edited');assert.equal(settingsWarnings,1);
+  await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();await expect(username).toHaveValue('edited.'+originalName);assert.equal(settingsWarnings,1);
   await guardedSettings.getByRole('button',{name:'← Settings',exact:true}).click();await expect(username).toBeVisible();assert.equal(settingsWarnings,2);
   await page.route('**/api/railwatch/profile',route=>route.request().method()==='PATCH'?route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:{message:'Settings failure fixture'}})}):route.continue());
-  await guardedSettings.getByRole('button',{name:'Save profile',exact:true}).click();await expect(guardedSettings.getByRole('alert')).toContainText('Settings failure fixture');
-  await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();assert.equal(settingsWarnings,3);await expect(username).toHaveValue(originalName+' edited');await page.unroute('**/api/railwatch/profile');
-  await username.fill(originalName);await guardedSettings.getByRole('button',{name:'Save profile',exact:true}).click();await expect(guardedSettings.getByRole('status').filter({hasText:'Your profile has been updated'})).toBeVisible();
+  await guardedSettings.getByRole('button',{name:'Save email',exact:true}).click();await expect(guardedSettings.getByRole('alert')).toContainText('Settings failure fixture');
+  await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();assert.equal(settingsWarnings,3);await expect(username).toHaveValue('edited.'+originalName);await page.unroute('**/api/railwatch/profile');
+  await username.fill(originalName);await guardedSettings.getByRole('button',{name:'Save email',exact:true}).click();await expect(guardedSettings.getByRole('status').filter({hasText:'Reminder email saved'})).toBeVisible();
   await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();await expect(guardedSettings).toHaveCount(0);assert.equal(settingsWarnings,3);
-  page.removeAllListeners('dialog');page.on('dialog',d=>d.accept());await openUserSettings(page);await guardedSettings.getByRole('button',{name:'Profile',exact:true}).click();await guardedSettings.getByRole('textbox',{name:'Username',exact:true}).fill('Discarded settings fixture');await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();
-  await openUserSettings(page);await guardedSettings.getByRole('button',{name:'Profile',exact:true}).click();await expect(guardedSettings.getByRole('textbox',{name:'Username',exact:true})).toHaveValue(originalName);await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();
+  page.removeAllListeners('dialog');page.on('dialog',d=>d.accept());await openUserSettings(page);await guardedSettings.getByRole('button',{name:'Reminder email',exact:true}).click();await guardedSettings.getByRole('textbox',{name:'Email',exact:true}).fill('discarded@example.invalid');await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();
+  await openUserSettings(page);await guardedSettings.getByRole('button',{name:'Reminder email',exact:true}).click();await expect(guardedSettings.getByRole('textbox',{name:'Email',exact:true})).toHaveValue(originalName);await guardedSettings.getByRole('button',{name:'Close user settings',exact:true}).click();
   page.removeAllListeners('dialog');page.on('dialog',async d=>{settingsWarnings++;await d.dismiss();});
   await page.goto(url+'/settings/workspace');const bookingDays=page.getByRole('spinbutton',{name:'Booking opens this many days before travel',exact:true}),originalDays=await bookingDays.inputValue();await bookingDays.fill('61');
   await page.getByRole('button',{name:'You',exact:true}).click();await expect(bookingDays).toBeVisible();assert.equal(settingsWarnings,4);

@@ -16,7 +16,7 @@ import s from "./settings-hub.module.css";
  * Old #settings-<id> links map onto the new sections.
  */
 
-const ALIASES: Record<string, string> = { profile: "account", security: "account", preferences: "reminders", offline: "devices", data: "devices", "email-tickets": "connections" };
+const ALIASES: Record<string, string> = { profile: "reminders", security: "reminders", account: "reminders", preferences: "reminders", offline: "devices", data: "devices", "email-tickets": "connections" };
 const sectionFor = (hash: string) => { const id = hash.replace(/^#?settings-/, ""); const key = ALIASES[id] ?? id; return SECTIONS.some(x => x.id === key) ? key : undefined; };
 
 /** Settings (plan 2.8, canvas Settings.dc.html). */
@@ -24,7 +24,7 @@ export function SettingsHub({ personal, admin, planner, backup, restore, exportC
   personal: (section: string) => React.ReactNode; admin: boolean; planner: Planner; saving: boolean; saveSettings: (next: Planner["settings"]) => void;
   backup: () => void; restore: (file: File) => void; exportCalendar: () => void; syncOffline: () => Promise<number>;
 }) {
-  const [section, setSection] = useState<string>("account");
+  const [section, setSection] = useState<string>("reminders");
   // Phones show the section list first, then one section with a Back button.
   const [picked, setPicked] = useState(false);
   useEffect(() => { const sync = () => { const key = sectionFor(window.location.hash); if (key) { setSection(key); setPicked(true); } }; sync(); window.addEventListener("hashchange", sync); return () => window.removeEventListener("hashchange", sync); }, []);
@@ -44,10 +44,10 @@ export function SettingsHub({ personal, admin, planner, backup, restore, exportC
         <button type="button" className={s.back} onClick={back}>← Settings</button>
         <section id={`settings-${section}`} aria-labelledby={`settings-${section}-h`} className={s.section} key={section}>
           {head(current.label, current.hint)}
-          {section === "account" && <>{personal("profile")}</>}
           {section === "reminders" && <>
             <h3 className={s.subhead}>Where</h3>
             <DeliveryStatus planner={planner} />
+            {personal("email")}
             {personal("channels")}
             <h3 className={s.subhead}>When</h3>
             <span className={s.muted}>Normal booking opens {planner.settings.bookingWindowDays} days before travel (change it under Booking rules). Times are IST. Waitlisted and RAC tickets get a chart check shortly after the chart is usually prepared.</span>
