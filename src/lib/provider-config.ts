@@ -5,9 +5,8 @@ import { getAppSettings } from "./settings";
 import { ApiError } from "./http";
 
 export type GoogleConfiguration = { clientId: string; clientSecret: string; id: string };
-export type WhatsAppConfiguration = { accessToken: string; phoneNumberId: string; apiVersion: string; templateName: string; cancellationTemplateName?:string; language: string };
 export type TelegramConfiguration = {botToken:string;botUsername:string;id:string;webhookSecret:string;webhookReady:boolean;clientId?:string;clientSecret?:string;polling?:boolean;pollOffset?:number;pollError?:string;lastPolledAt?:string};
-export type ProviderConfiguration = { telegram?:TelegramConfiguration|null; google?: GoogleConfiguration | null; whatsapp?: WhatsAppConfiguration | null };
+export type ProviderConfiguration = { telegram?:TelegramConfiguration|null; google?: GoogleConfiguration | null };
 const secret = z.string().trim().min(1).max(4096).refine(value=>!/[\x00-\x1f\x7f]/.test(value),"Remove line breaks from the credential.").optional();
 export const providerUpdateSchema = z.object({
   telegram:z.object({clientId:z.string().trim().regex(/^\d{5,15}$/).optional(),clientSecret:secret,clearLogin:z.boolean().optional(),botToken:z.string().trim().regex(/^\d{5,15}:[A-Za-z0-9_-]{30,100}$/).optional(),botUsername:z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{4,31}$/).refine(v=>v.toLowerCase().endsWith("bot"),"Use the bot username ending in bot, without @.")}).strict().nullable().optional(),
@@ -20,7 +19,6 @@ export function resolveProviderConfiguration(payload: string | null, env: Record
   return {
     telegram:saved.telegram??null,
     google:saved.google!==undefined?saved.google:env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET?{clientId:env.GOOGLE_CLIENT_ID,clientSecret:env.GOOGLE_CLIENT_SECRET,id:"environment"}:null,
-    whatsapp:saved.whatsapp??null,
   };
 }
 /** Returns the current decrypted provider configuration for backend use only. */

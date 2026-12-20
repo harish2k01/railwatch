@@ -53,7 +53,7 @@ export async function retryReminder(id:string,actorId:string,now=new Date()) {
     const planner=applyAccountSettings(await storedPlanner(tx,job.userId,workspace,[reminderJourneyId(job.payload)??""]),policy,workspace.user.phoneNumber??"",await tx.railTelegram.findUnique({where:{userId:job.userId}}),telegramConfigured(config)?config.telegram!.id:undefined);
     const devices=await tx.railPush.findMany({where:{userId:job.userId},select:{id:true}});
     const actual=reminderJobs(planner,now,workspace.user.emailVerifiedAt?workspace.user.email:undefined,devices.map(d=>d.id)).find(j=>j.key===job.key);
-    if(!actual||(job.kind==='WHATSAPP'&&!policy.whatsappEnabled)||(job.kind==='TELEGRAM'&&!policy.telegramEnabled))throw new ApiError(409,"The journey or delivery preferences changed. This reminder is no longer needed.","REMINDER_NO_LONGER_NEEDED");
+    if(!actual||job.kind==='WHATSAPP'||(job.kind==='TELEGRAM'&&!policy.telegramEnabled))throw new ApiError(409,"The journey or delivery preferences changed. This reminder is no longer needed.","REMINDER_NO_LONGER_NEEDED");
     const saved=await tx.railJob.updateMany({where:{id,state:job.state,updatedAt:job.updatedAt},data:{state:"PENDING",attempts:0,dueAt:now,retryRequestedAt:now,lastError:null,lease:null,leaseUntil:null}});
     if(!saved.count)throw new ApiError(409,"The reminder changed. Refresh before retrying.","REMINDER_CONFLICT");
     await tx.auditLog.create({data:{actorId,action:"reminder.retry_requested",targetType:"RailJob",targetId:id,metadata:{kind:job.kind,previousState:job.state}}});

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ transport: vi.fn(), send: vi.fn(), config: vi.fn() }));
 vi.mock("nodemailer", () => ({ default: { createTransport: mocks.transport } }));
 vi.mock("./settings", () => ({ getDeliveryConfiguration: mocks.config }));
-import { sendPasswordResetEmail, sendTestEmail,sendVerificationEmail,sendBookingEmail,smtpFailureReason } from "./mail";
+import { sendTestEmail,sendVerificationEmail,sendBookingEmail,smtpFailureReason } from "./mail";
 
 describe("email transport", () => {
   it("explains a provider rejection of the sender without exposing its SMTP response",()=>{expect(smtpFailureReason({code:"EENVELOPE",command:"MAIL FROM",responseCode:550,response:"Private address rejected"})).toContain("address or verified alias");});
@@ -24,11 +24,6 @@ describe("email transport", () => {
     mocks.config.mockResolvedValue({ smtpUrl: undefined });
     await expect(sendTestEmail("user@example.invalid")).resolves.toMatchObject({ sent: false });
     expect(mocks.transport).not.toHaveBeenCalled();
-  });
-
-  it("links password resets to the one-time reset page", async () => {
-    await sendPasswordResetEmail("user@example.invalid", "test-token");
-    expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining("/set-password?token=test-token&type=reset"),html:expect.stringContaining("Reset Password") }));
   });
 
   it("sends ownership and booking emails with HTML actions and plain-text fallbacks",async()=>{

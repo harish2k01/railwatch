@@ -3,7 +3,6 @@ import {materializeLegacyWorkspace} from "./workspace-storage";
 import {nextAccountBatch,ACCOUNT_BATCH_SIZE} from "./reminder-planning";
 import {readPlanningView,type CalendarView,type DashboardView} from "./planning-views";
 import { setJourneySnooze } from "./notification-controls";
-import { getFeaturePolicy } from "./settings";
 import {readCurrentNotifications,clearCurrentNotifications} from "./current-notifications";
 import {createAccountToken,consumeAccountToken} from "./account-tokens";
 import { beginTelegramLogin,completeTelegramLogin,loginCredentialHash } from "./telegram-login";
@@ -36,9 +35,9 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{time
     const oldest=await prisma.user.findFirst({where:{isActive:true},orderBy:[{role:"asc"},{createdAt:"asc"}]});expect(owner.id).toBe(oldest!.id);
     let id:string|undefined;await withRequestContext(new Request("http://127.0.0.1/"),async()=>{id=(await getCurrentUser())?.id;return new Response();});expect(id).toBe(owner.id);
   });
-  it("retires WhatsApp despite legacy enabled flags and excludes its jobs from active operations",async()=>{
-    const f=await fixture(),now=new Date();expect((await getFeaturePolicy()).whatsappEnabled).toBe(false);
-    await expect(saveWorkspace(f.user.id,{...f.planner,settings:{...f.planner.settings,whatsappEnabled:true,whatsappNumber:"+919876543210"}},f.revision)).rejects.toMatchObject({status:403});
+  it("ignores legacy WhatsApp settings and cancels its jobs",async()=>{
+    const f=await fixture(),now=new Date();
+    const saved=await saveWorkspace(f.user.id,{...f.planner,settings:{...f.planner.settings,whatsappEnabled:true,whatsappNumber:"+919876543210"}},f.revision);expect(saved.planner.settings.whatsappEnabled).toBe(false);
     const job=await prisma.railJob.create({data:{userId:f.user.id,key:"retired-whatsapp",kind:"WHATSAPP",state:"PENDING",dueAt:now,payload:encryptSecret(JSON.stringify({journeyId:"retired"}))}});
     expect((await reminderHealth(now)).queue.channels.WHATSAPP).toBeUndefined();
     await processRailWatch(now);expect((await prisma.railJob.findUniqueOrThrow({where:{id:job.id}})).state).toBe("CANCELLED");
