@@ -4,7 +4,7 @@ A self-hosted train travel planner with recurring journeys (routines), booking r
 
 ## One person, no sign-in
 
-RailWatch serves one person, like the RailWatch app: it opens straight into your plans with no sign-in, sign-up, password, invitations or members. Every request acts as the owner, the oldest active administrator (an existing installation keeps its data exactly as it is; a fresh one creates the owner on first visit). Keep RailWatch on a private network (LAN or Tailscale), because anyone who can reach it can use it. Sign-up, sign-in, passwords, invitations and user management are removed; old `/login` and `/set-password` links open the app.
+RailWatch serves one person, like the RailWatch app: it opens straight into your plans with no sign-in, sign-up, password, profile, invitations or members. The only personal detail is the reminder email (Settings › Reminders), used for email reminders and forwarded tickets once verified. Every request acts as the owner, the oldest active administrator (an existing installation keeps its data exactly as it is; a fresh one creates the owner on first visit). Keep RailWatch on a private network (LAN or Tailscale), because anyone who can reach it can use it. Sign-up, sign-in, passwords, invitations and user management are removed; old `/login` and `/set-password` links open the app.
 
 ## Run locally
 

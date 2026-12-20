@@ -26,23 +26,24 @@ try{
 
   for(const path of ['/rebuild','/design-preview','/today','/trips','/api/journeys','/api/internal/pnr-sync'])assert.equal((await b.request.get(url+path)).status(),404,'Retired route '+path);
   // RailWatch has no sign-in: the first visit creates the owner, who gets a name and reminder email here.
-  await page.goto(url+"/");assert.equal((await api('/api/railwatch/profile','patch',{name:'RailWatch test',email,phoneNumber:''})).status(),200);
-  await page.goto(`${url}/`);await page.getByRole('heading',{name:/^Good (Morning|Afternoon|Evening),/}).waitFor();
+  await page.goto(url+"/");assert.equal((await api('/api/railwatch/profile','patch',{email})).status(),200);
+  await page.goto(`${url}/`);await page.getByRole('heading',{name:/^Good (Morning|Afternoon|Evening)$/}).waitFor();
   await expect(page.getByRole("button",{name:/^Notifications/})).toHaveCount(1);
   await nav('Calendar');await page.getByRole('button',{name:'Month',exact:true}).click();await expect(page.locator('[class*="calendarWeek"] span').first()).toHaveText('Sun');await nav('Today');
-  // Profile changes take only the owner's name, email and phone.
+  // The profile route takes only the reminder email.
   assert.equal((await api('/api/railwatch/profile','patch',{name:'Foreign',userId:'another-user'})).status(),400);
 
-  await expect(page.getByRole('button',{name:'Open profile menu'})).toContainText('RailWatch test');
+  // No profile: the sidebar shows Settings, not a name.
+  await expect(page.getByRole('button',{name:'Open settings menu'})).toContainText('Settings');
   await page.goto(url+'/settings');await expect(page).toHaveURL(/\/settings/);
-  const drawer=page.getByRole('dialog',{name:'User settings'});const profileSection=page.getByRole('region',{name:'Profile',exact:true}),securitySection=page.getByRole('region',{name:'Security',exact:true});await profileSection.getByLabel('Username',{exact:true}).fill('Harish T');await profileSection.getByRole('button',{name:'Save profile'}).click();await expect(page.getByRole('button',{name:'Open profile menu'})).toContainText('Harish T');
+  const drawer=page.getByRole('dialog',{name:'User settings'});await page.getByRole('textbox',{name:'Email',exact:true}).fill(email);await page.getByRole('button',{name:'Save email'}).click();await expect(page.getByRole('status').filter({hasText:'Reminder email saved'})).toBeVisible();
 
   assert.equal((await api('/api/railwatch/profile','patch',{currentPassword:'Wrong password!',newPassword:'ReplacementPass!2026'})).status(),400);
 
-  assert.equal((await api('/api/railwatch/workspace')).status(),200);await page.screenshot({path:'build/railwatch-qa/profile-settings.png',animations:'disabled',fullPage:true});await page.goto(url+'/');await expect(page.getByRole('heading',{name:/^Good (Morning|Afternoon|Evening), Harish$/})).toBeVisible();
+  assert.equal((await api('/api/railwatch/workspace')).status(),200);await page.screenshot({path:'build/railwatch-qa/profile-settings.png',animations:'disabled',fullPage:true});await page.goto(url+'/');await expect(page.getByRole('heading',{name:/^Good (Morning|Afternoon|Evening)$/})).toBeVisible();
   await expect.poll(async()=>Math.round((await page.locator('aside').boundingBox()).width)).toBe(240);
 
-  await nav('Open profile menu');await page.getByRole('menuitem',{name:/^Switch to (dark|light) theme$/}).click();await page.goto(url+'/settings');await page.screenshot({path:'build/railwatch-qa/profile-dark.png',animations:'disabled'});await page.goto(url+'/');await page.screenshot({path:'build/railwatch-qa/dashboard-dark.png',animations:'disabled'});await nav('Open profile menu');await page.getByRole('menuitem',{name:/^Switch to (dark|light) theme$/}).click();
+  await nav('Open settings menu');await page.getByRole('menuitem',{name:/^Switch to (dark|light) theme$/}).click();await page.goto(url+'/settings');await page.screenshot({path:'build/railwatch-qa/profile-dark.png',animations:'disabled'});await page.goto(url+'/');await page.screenshot({path:'build/railwatch-qa/dashboard-dark.png',animations:'disabled'});await nav('Open settings menu');await page.getByRole('menuitem',{name:/^Switch to (dark|light) theme$/}).click();
   await page.setViewportSize({width:390,height:844});await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'You',exact:true}).click();await page.getByRole('button',{name:'User settings',exact:true}).click();await expect.poll(async()=>Math.round((await drawer.boundingBox()).width)).toBe(await page.evaluate(()=>document.documentElement.clientWidth));await page.screenshot({path:'build/railwatch-qa/profile-mobile.png',animations:'disabled'});await drawer.getByRole('button',{name:'Close user settings'}).click();await page.setViewportSize({width:1280,height:720});
   await nav('New journey');const dialog=()=>page.getByRole('dialog');await dialog().getByLabel(new RegExp("^From$",'i'),{exact:true}).fill('Madurai');await dialog().getByLabel(new RegExp("^To$",'i'),{exact:true}).fill('Chennai');await dialog().getByLabel(new RegExp("^Travel date$",'i')).fill(date);await dialog().getByRole('button',{name:new RegExp("^Save journey$",'i'),exact:true}).click();await expect(dialog()).toHaveCount(0);await page.getByRole('status').filter({hasText:'Journey saved'}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('railwatch.rebuild.v1')),null);

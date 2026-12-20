@@ -3,7 +3,6 @@
  * the same list. Each entry is one topic; nothing is configured in two places.
  */
 export const PERSONAL_SECTIONS = [
-  { id: "account", label: "Profile", hint: "Name, reminder email and phone" },
   { id: "reminders", label: "Reminders", hint: "Where and when RailWatch reminds you" },
   { id: "trips", label: "Trips & days off", hint: "Your regular days off" },
   { id: "connections", label: "Connections", hint: "Calendar sync and email tickets" },
