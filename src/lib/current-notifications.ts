@@ -3,8 +3,14 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { encryptSecret, decryptSecret } from "./crypto";
 import { quietHoursResume } from "./notification-controls";
-import { scheduledReminders, todayIST, formatDay, bookingDay, bookingTimeLabel, type Planner } from "./travel-planner";
+import { scheduledReminders, todayIST, formatDay, bookingDay, bookingTimeLabel, type Journey, type Planner } from "./travel-planner";
+import { reminderJobs, type ReminderType } from "./railwatch-jobs";
+import { effectiveTicketStatus } from "./pnr-status";
+import { checklistLeft } from "./checklists";
 
+const BELL_TYPES=new Set<ReminderType>(["chart","pnr","tatkal","countdown","checklist"]);
+/** Booked trips whose bell entries stay until resolved: still waitlisted or RAC, or with checklist items open. */
+export function bellActive(planner:Planner,j:Journey){return j.status==="booked"&&(["WL","RAC"].includes(effectiveTicketStatus(j)??"")||checklistLeft(planner,j).length>0);}
 export type CurrentNotification = { id:string; message:string; journeyId:string; dueAt:string };
 export type CurrentNotifications = { items:CurrentNotification[]; count:number };
 
@@ -26,6 +32,10 @@ export async function planCurrentNotifications(tx:Prisma.TransactionClient,userI
       return [{userId,key,dueAt,payload:encryptSecret(JSON.stringify({journeyId:j.id,message}))}];
     }).slice(-1);
   });
+  // PNR checks, chart checks, Tatkal backups, booking countdowns and checklists: the latest due one per journey.
+  const latest=new Map<string,{key:string;dueAt:Date;journeyId:string;message:string}>();
+  for(const job of reminderJobs(planner,now,undefined,["bell"]))if(BELL_TYPES.has(job.type)&&!paused.has(job.journeyId)&&job.dueAt<=now&&job.dueAt.getTime()>=now.getTime()-86400000){const old=latest.get(job.journeyId);if(!old||old.dueAt<job.dueAt)latest.set(job.journeyId,{key:createHash("sha256").update(JSON.stringify([job.journeyId,job.type,job.dueAt.toISOString()])).digest("hex"),dueAt:job.dueAt,journeyId:job.journeyId,message:job.message});}
+  rows.push(...[...latest.values()].map(e=>({userId,key:e.key,dueAt:e.dueAt,payload:encryptSecret(JSON.stringify({journeyId:e.journeyId,message:e.message}))})));
   if(rows.length)await tx.railNotification.createMany({data:rows,skipDuplicates:true});
 }
 
