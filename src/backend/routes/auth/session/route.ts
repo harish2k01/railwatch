@@ -1,13 +1,11 @@
-import { getCurrentUser, singleUser } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings, publicPolicy } from "@/lib/settings";
 import { jsonData, routeError } from "@/lib/http";
 
-/** Returns authenticated account state and non-secret instance policy. */
+/** Returns the owner and non-secret instance policy. RailWatch has no sign-in, so there is always a user. */
 export async function GET(request: Request) {
   try {
-    const [user, settings, count] = await Promise.all([getCurrentUser(), getAppSettings(), prisma.user.count()]);
-    const single = singleUser();
-    return jsonData({ user, policy: publicPolicy(settings), firstSignup: !single && count === 0, allowSignups: !single && settings.allowSignups, singleUser: single });
+    const [user, settings] = await Promise.all([getCurrentUser(), getAppSettings()]);
+    return jsonData({ user, policy: publicPolicy(settings) });
   } catch (error) { return routeError(error, request); }
 }

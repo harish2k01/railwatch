@@ -2,10 +2,13 @@ import {chromium} from '@playwright/test';
 import {expect} from './browser-expect.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import pg from 'pg';
 
 const url=process.env.E2E_URL??'http://127.0.0.1:3102';
 assert.equal(process.env.RUN_E2E,'1');
 assert.ok(['localhost','127.0.0.1'].includes(new URL(url).hostname)&&new URL(process.env.DATABASE_URL).pathname.endsWith('_test'));
+// One owner: start from an empty database so the previous suite's trips don't show here.
+const sql=new pg.Client({connectionString:process.env.DATABASE_URL});await sql.connect();await sql.query('TRUNCATE "User", "AppSettings", "RateLimitBucket" CASCADE');await sql.end();
 const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL??(process.env.CI?undefined:'chrome'),headless:true});
 const context=await browser.newContext();
 // Exercise manual installation guidance without opening a native install prompt.
@@ -14,7 +17,7 @@ const page=await context.newPage();page.setDefaultTimeout(30000);
 const errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
 const api=async(path,method='get',data)=>context.request[method](url+path,{headers:{Origin:url,Cookie:(await context.cookies()).map(c=>`${c.name}=${c.value}`).join('; ')},data});
 try{
-  assert.equal((await api('/api/auth/signup','post',{name:'Document Reviewer',email:`reader-${randomUUID()}@example.invalid`,password:'RailWatchReader!2026'})).status(),201);
+  assert.equal((await api('/api/railwatch/profile','patch',{name:'Document Reviewer',email:`reader-${randomUUID()}@example.invalid`,phoneNumber:''})).status(),200);
   // Reproduce the reported sparse-attention layout with four trips and four openings.
   const homeOriginal=(await(await api('/api/railwatch/workspace')).json()).data;
   await page.goto(url+'/');await page.getByRole('heading',{name:'Do next',exact:true}).waitFor();await page.screenshot({path:'build/railwatch-qa/dashboard-empty.png',animations:'disabled'});

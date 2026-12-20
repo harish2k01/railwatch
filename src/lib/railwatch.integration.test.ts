@@ -30,13 +30,11 @@ const users:string[]=[];
 async function fixture(){if(!new URL(process.env.DATABASE_URL!).pathname.endsWith("_test"))throw new Error("Use an isolated test database.");await prisma.appSettings.upsert({where:{id:"global"},create:{id:"global"},update:{bookingWindowDays:60,remindersEnabled:true,whatsappEnabled:true}});const u=await prisma.user.create({data:{email:`${randomUUID()}@railwatch.invalid`}});users.push(u.id);return {user:u,...await loadWorkspace(u.id)};}
 afterEach(async()=>{vi.useRealTimers();vi.unstubAllEnvs();if(users.length)await prisma.user.deleteMany({where:{id:{in:users.splice(0)}}});});
 describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{timeout:process.env.CI?60000:15000},()=>{
-  it("acts as the owner without a session in single-person mode, and turns accounts off",async()=>{
-    vi.stubEnv("RAILWATCH_SINGLE_USER","true");const f=await fixture();const {getCurrentUser,ownerUser,assertAccounts,singleUser}=await import("./auth");
-    expect(singleUser()).toBe(true);const owner=await ownerUser();expect(owner).toMatchObject({role:"ADMIN",mustResetPassword:false});
+  it("acts as the owner on every request, with no sign-in",async()=>{
+    await fixture();const {getCurrentUser,ownerUser}=await import("./auth");const {withRequestContext}=await import("@/backend/context");
+    const owner=await ownerUser();expect(owner).toMatchObject({role:"ADMIN",mustResetPassword:false});
     const oldest=await prisma.user.findFirst({where:{isActive:true},orderBy:[{role:"asc"},{createdAt:"asc"}]});expect(owner.id).toBe(oldest!.id);
-    const {withRequestContext}=await import("@/backend/context");const current=async()=>{let id:string|undefined|null;await withRequestContext(new Request("http://127.0.0.1/"),async()=>{id=(await getCurrentUser())?.id??null;return new Response();});return id;};
-    expect(await current()).toBe(owner.id);expect(()=>assertAccounts()).toThrow(/single-person/);
-    vi.stubEnv("RAILWATCH_SINGLE_USER","false");expect(await current()).toBeNull();expect(()=>assertAccounts()).not.toThrow();void f;
+    let id:string|undefined;await withRequestContext(new Request("http://127.0.0.1/"),async()=>{id=(await getCurrentUser())?.id;return new Response();});expect(id).toBe(owner.id);
   });
   it("retires WhatsApp despite legacy enabled flags and excludes its jobs from active operations",async()=>{
     const f=await fixture(),now=new Date();expect((await getFeaturePolicy()).whatsappEnabled).toBe(false);
