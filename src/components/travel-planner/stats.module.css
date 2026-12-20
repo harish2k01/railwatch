@@ -1,0 +1,14 @@
+.card{display:grid;gap:10px;padding:18px 20px;border-radius:16px;background:var(--rw-surface);border:1px solid var(--rw-line)}
+.card h2{margin:0;font-size:15px;font-weight:700}
+.big{margin:0;font-size:22px;font-weight:800}
+.bars{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:120px;align-items:end}
+.bar{display:grid;grid-template-rows:1fr auto;height:100%;gap:4px;text-align:center}
+.bar span{align-self:end;border-radius:6px 6px 2px 2px;background:var(--rw-brand);min-height:2px}
+.bar span[data-empty]{background:var(--rw-line)}
+.bar small{font-size:11px;color:var(--rw-muted)}
+.list{margin:0;display:grid;gap:0}
+.list>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--rw-line);font-size:14px}
+.list>div:last-child{border-bottom:0}
+.list dt{color:var(--rw-muted)}
+.list dd{margin:0;font-weight:700;text-align:right}
+.list dd small{display:block;font-weight:400;color:var(--rw-muted)}
