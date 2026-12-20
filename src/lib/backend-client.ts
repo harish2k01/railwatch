@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import type { AuthUser } from "./auth";
 import type { FeaturePolicy } from "./feature-policy";
 
-export type SessionState = { user: AuthUser | null; policy: FeaturePolicy; firstSignup: boolean; allowSignups: boolean };
+export type SessionState = { user: AuthUser | null; policy: FeaturePolicy; firstSignup: boolean; allowSignups: boolean; singleUser?: boolean };
 /** Reads account and feature-policy state from the private backend for server-rendered pages. */
 export async function getSessionState(): Promise<SessionState> {
   const incoming = await headers();

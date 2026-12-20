@@ -2,6 +2,10 @@
 
 A self-hosted train travel planner with recurring journeys (routines), booking reminders, a Today page, a journeys timeline and board, a calendar with month, week and agenda views, company holidays and personal leave, and private PDF ticket storage with local image/QR extraction.
 
+## One person, no sign-in
+
+RailWatch serves one person, like the RailWatch app: it opens straight into your plans with no sign-in, sign-up, password, invitations or members. Every request acts as the owner, the oldest active administrator (an existing installation keeps its data exactly as it is; a fresh one creates the owner on first visit). Keep RailWatch on a private network (LAN or Tailscale), because anyone who can reach it can use it. `RAILWATCH_SINGLE_USER=false` turns accounts back on; the automated test suites use it to keep covering account isolation until that code is removed.
+
 ## Run locally
 
 Requires Node.js 24+ and PostgreSQL. Copy .env.example to .env, configure a fresh database and a base64-encoded 32-byte encryption key, then run:
@@ -13,7 +17,7 @@ npm run prisma:migrate:deploy
 npm run dev
 ```
 
-Or use `docker compose up --build` for a local app, dedicated frontend, persistent backend, PostgreSQL, and one-time migrations. Compose credentials are for development only. Sign up at http://localhost:3000; the first account is administrator.
+Or use `docker compose up --build` for a local app, dedicated frontend, persistent backend, PostgreSQL, and one-time migrations. Compose credentials are for development only. Open http://localhost:3000; RailWatch opens straight into an empty plan.
 
 ## Architecture
 

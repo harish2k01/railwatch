@@ -125,18 +125,18 @@ export function MobileScreen({title,children,action}:{title:string;children:Reac
 /** Shows a seven-day selector around the chosen date, including exact event counts. */
 export function MobileWeek({date,choose,count}:{date:string;choose:(date:string)=>void;count:(date:string)=>number}){return <div className={m.week} aria-label="Calendar week">{Array.from({length:7},(_,i)=>addDays(date,i-3)).map(value=><button key={value} aria-label={`View ${value}, ${count(value)} events`} aria-pressed={value===date} onClick={()=>choose(value)}><small>{formatDay(value,{weekday:"short"}).toUpperCase()}</small><b>{Number(value.slice(-2))}</b><span aria-hidden="true" data-on={count(value)>0||undefined}/></button>)}</div>;}
 /** More on phones (canvas MoreMobile.dc.html): account header, Plan, Settings and Workspace groups, Sign out. */
-export function MobileMore({name,admin,missingTickets,hints={},openSettings,theme,signOut,close}:{name:string;admin:boolean;missingTickets:number;hints?:{timeOff?:string;routines?:string;reminders?:string};openSettings:()=>void;theme:{label:string;toggle:()=>void};signOut:()=>void;close:()=>void}){
+export function MobileMore({name,admin,missingTickets,hints={},openSettings,theme,signOut,close,single=false}:{single?:boolean;name:string;admin:boolean;missingTickets:number;hints?:{timeOff?:string;routines?:string;reminders?:string};openSettings:()=>void;theme:{label:string;toggle:()=>void};signOut?:()=>void;close:()=>void}){
   const bell=useContext(MobileHeaderActions);
   const item=(href:string,label:string,value?:ReactNode,last?:boolean)=><Link className={m.moreItem} data-last={last||undefined} href={href} onClick={close}>{label}{value!==undefined&&<span className={m.moreValue}>{value}</span>}</Link>;
   return <div className={m.more}>
-    <div className={m.moreTop}><button type="button" className={m.moreHead} aria-label="User settings" onClick={openSettings}><span className={m.avatar} aria-hidden="true">{(name.trim()[0]??"?").toUpperCase()}</span><span><h1>{name}</h1><small>{admin?"Admin · ":""}Profile and security</small></span></button><div className={m.titleActions}>{bell}</div></div>
+    <div className={m.moreTop}><button type="button" className={m.moreHead} aria-label="User settings" onClick={openSettings}><span className={m.avatar} aria-hidden="true">{(name.trim()[0]??"?").toUpperCase()}</span><span><h1>{name}</h1><small>{single?"Profile and settings":`${admin?"Admin · ":""}Profile and security`}</small></span></button><div className={m.titleActions}>{bell}</div></div>
     <nav aria-label="More destinations">
       <h2 className={m.moreGroup}>Plan</h2>
       <div className={m.moreCard}>{item("/calendar","Calendar")}{item("/time-off","Time off",hints.timeOff)}{item("/routines","Routines",hints.routines)}{item("/tickets","Tickets",missingTickets?<b className={m.moreWarn}>{missingTickets} missing</b>:undefined)}{item("/spend","Stats",undefined,true)}</div>
       <h2 className={m.moreGroup}>Settings</h2>
       <div className={m.moreCard}>{item("/settings#settings-reminders","Reminders",hints.reminders)}{item("/settings#settings-trips","Trips & days off")}{item("/settings#settings-connections","Connections")}{item("/settings#settings-account","Account")}{item("/settings#settings-devices","Devices & data")}<button type="button" className={m.moreItem} data-last onClick={theme.toggle}>{theme.label}</button></div>
-      {admin&&<><h2 className={m.moreGroup}>Workspace</h2><div className={m.moreCard}>{item("/settings/workspace","Members and booking rules")}{item("/settings/workspace/health","System health",undefined,true)}</div></>}
+      {admin&&<><h2 className={m.moreGroup}>Workspace</h2><div className={m.moreCard}>{item("/settings/workspace",single?"Booking rules":"Members and booking rules")}{item("/settings/workspace/health","System health",undefined,true)}</div></>}
     </nav>
-    <button type="button" className={m.signOut} onClick={signOut}>Sign out</button>
+    {signOut&&<button type="button" className={m.signOut} onClick={signOut}>Sign out</button>}
   </div>;
 }

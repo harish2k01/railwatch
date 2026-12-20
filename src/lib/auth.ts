@@ -56,9 +56,31 @@ export async function destroySession() {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-/** Resolves the authenticated, active user from the request-bound session cookie. */
+/** RailWatch serves one person: no sign-in, every request acts as the owner. RAILWATCH_SINGLE_USER=false keeps accounts (tests). */
+export function singleUser() { return process.env.RAILWATCH_SINGLE_USER !== "false"; }
+
+const toAuthUser = (u: { id: string; email: string; name: string | null; phoneNumber: string | null; role: "ADMIN" | "USER"; mustResetPassword: boolean; timeZone: string; emailVerifiedAt: Date | null }, single = false): AuthUser =>
+  ({ id: u.id, email: u.email, name: u.name ?? undefined, phoneNumber: u.phoneNumber ?? "", role: single ? "ADMIN" : u.role, mustResetPassword: single ? false : u.mustResetPassword, timeZone: u.timeZone, emailVerified: Boolean(u.emailVerifiedAt) });
+
+/**
+ * The one person RailWatch serves: the oldest active administrator, else the oldest active account. A fresh
+ * installation gets one (its email is only a placeholder until a reminder address is set and verified).
+ */
+export async function ownerUser(): Promise<AuthUser> {
+  const owner = await prisma.user.findFirst({ where: { isActive: true }, orderBy: [{ role: "asc" }, { createdAt: "asc" }] })
+    ?? await prisma.user.upsert({ where: { email: "you@railwatch.local" }, update: { isActive: true }, create: { email: "you@railwatch.local", role: "ADMIN" } });
+  return toAuthUser(owner, true);
+}
+
+/** Resolves the active user from the session cookie; in single-person mode, the owner when there is none. */
 export async function getCurrentUser(): Promise<AuthUser | null> {
   if (!process.env.DATABASE_URL) return null;
+  const fromSession = await sessionUser();
+  if (fromSession) return singleUser() ? { ...fromSession, role: "ADMIN", mustResetPassword: false } : fromSession;
+  return singleUser() ? ownerUser() : null;
+}
+
+async function sessionUser(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -77,17 +99,11 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
   }
 
-  return {
-    id: session.user.id,
-    email: session.user.email,
-    name: session.user.name ?? undefined,
-    phoneNumber: session.user.phoneNumber ?? "",
-    role: session.user.role,
-    mustResetPassword: session.user.mustResetPassword,
-    timeZone: session.user.timeZone,
-    emailVerified: Boolean(session.user.emailVerifiedAt),
-  };
+  return toAuthUser(session.user);
 }
+
+/** Sign-up, sign-in, password reset and user management exist only when accounts are on (not single-person mode). */
+export function assertAccounts() { if (singleUser()) throw new ApiError(410, "RailWatch is a single-person app: there are no accounts to sign in to.", "SINGLE_USER"); }
 
 /** Rejects unauthenticated or restricted accounts before protected operations. */
 export async function requireUser() {

@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { passwordSchema } from "@/lib/api-schemas";
 import { writeAudit } from "@/lib/audit";
-import { createSession } from "@/lib/auth";
+import { createSession, assertAccounts } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ApiError, assertSameOrigin, parseJson, routeError } from "@/lib/http";
 import { hashPassword } from "@/lib/passwords";
@@ -13,7 +13,7 @@ const schema = z.object({ name: z.string().trim().min(2).max(120), email: z.stri
 
 /** Creates the first administrator or a permitted user signup with a secure session. */
 export async function POST(request: Request) {
-  try {
+  try { assertAccounts();
     assertSameOrigin(request);
     await enforceRateLimit(request, "auth:signup", 5, 60 * 60_000);
     const input = await parseJson(request, schema, 8_192);
