@@ -8,13 +8,12 @@ export type AuthUser = {
   name?: string;
   phoneNumber: string;
   role: "ADMIN" | "USER";
-  mustResetPassword: boolean;
   timeZone: string;
   emailVerified: boolean;
 };
 
 const toAuthUser = (u: { id: string; email: string; name: string | null; phoneNumber: string | null; timeZone: string; emailVerifiedAt: Date | null }): AuthUser =>
-  ({ id: u.id, email: u.email, name: u.name ?? undefined, phoneNumber: u.phoneNumber ?? "", role: "ADMIN", mustResetPassword: false, timeZone: u.timeZone, emailVerified: Boolean(u.emailVerifiedAt) });
+  ({ id: u.id, email: u.email, name: u.name ?? undefined, phoneNumber: u.phoneNumber ?? "", role: "ADMIN", timeZone: u.timeZone, emailVerified: Boolean(u.emailVerifiedAt) });
 
 /**
  * RailWatch serves one person and has no sign-in: every request acts as the owner, the oldest active administrator

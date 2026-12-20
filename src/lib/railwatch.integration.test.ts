@@ -32,7 +32,7 @@ afterEach(async()=>{vi.useRealTimers();vi.unstubAllEnvs();if(users.length)await 
 describe.skipIf(process.env.RUN_DB_TESTS!=="1")("account-backed RailWatch",{timeout:process.env.CI?60000:15000},()=>{
   it("acts as the owner on every request, with no sign-in",async()=>{
     await fixture();const {getCurrentUser,ownerUser}=await import("./auth");const {withRequestContext}=await import("@/backend/context");
-    const owner=await ownerUser();expect(owner).toMatchObject({role:"ADMIN",mustResetPassword:false});
+    const owner=await ownerUser();expect(owner).toMatchObject({role:"ADMIN"});
     const oldest=await prisma.user.findFirst({where:{isActive:true},orderBy:[{role:"asc"},{createdAt:"asc"}]});expect(owner.id).toBe(oldest!.id);
     let id:string|undefined;await withRequestContext(new Request("http://127.0.0.1/"),async()=>{id=(await getCurrentUser())?.id;return new Response();});expect(id).toBe(owner.id);
   });

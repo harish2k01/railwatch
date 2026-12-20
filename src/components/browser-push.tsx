@@ -28,7 +28,7 @@ export function BrowserPush({ notice, fail }: { notice: (message: string) => voi
         // Permission must be requested before awaiting network calls on iOS.
         if (await Notification.requestPermission() !== "granted") throw new Error("Allow notifications in your browser or phone settings to enable reminders.");
         const config = await apiRequest<{ publicKey: string; enabled: boolean }>("/api/railwatch/push");
-        if (!config.enabled) throw new Error("Reminders are disabled by the administrator.");
+        if (!config.enabled) throw new Error("Reminders are turned off under Settings › Features.");
         await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
         const registration = await navigator.serviceWorker.ready;
         const bytes = Uint8Array.from(atob(config.publicKey.replace(/-/g, "+").replace(/_/g, "/")), character => character.charCodeAt(0));

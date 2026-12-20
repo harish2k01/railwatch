@@ -37,20 +37,20 @@ export function SettingsHub({ personal, admin, planner, backup, restore, exportC
       <nav aria-label="Settings sections" className={s.nav}>
         <span className={s.navGroup}>You</span>
         {SECTIONS.map(x => <button key={x.id} type="button" className={s.navItem} aria-current={section === x.id ? "page" : undefined} onClick={() => nav(x.id)}><span>{x.label}</span><small aria-hidden="true">{x.hint}</small></button>)}
-        {admin && <><span className={s.navGroup}>Workspace · Admin</span>
+        {admin && <><span className={s.navGroup}>App</span>
           {ADMIN_SECTIONS.map(x => <Link key={x.id} className={s.navItem} href={x.href}><span>{x.label}</span><small aria-hidden="true">{x.hint}</small></Link>)}</>}
       </nav>
       <div className={s.content}>
         <button type="button" className={s.back} onClick={back}>← Settings</button>
         <section id={`settings-${section}`} aria-labelledby={`settings-${section}-h`} className={s.section} key={section}>
           {head(current.label, current.hint)}
-          {section === "account" && <>{personal("profile")}{personal("security")}</>}
+          {section === "account" && <>{personal("profile")}</>}
           {section === "reminders" && <>
             <h3 className={s.subhead}>Where</h3>
             <DeliveryStatus planner={planner} />
             {personal("channels")}
             <h3 className={s.subhead}>When</h3>
-            <span className={s.muted}>Normal booking opens {planner.settings.bookingWindowDays} days before travel (set by your admin). Times are IST. A chart check runs 4 hours before departure for RAC and waitlisted tickets.</span>
+            <span className={s.muted}>Normal booking opens {planner.settings.bookingWindowDays} days before travel (change it under Booking rules). Times are IST. Waitlisted and RAC tickets get a chart check shortly after the chart is usually prepared.</span>
             {personal("schedules")}
           </>}
           {section === "trips" && personal("daysoff")}
