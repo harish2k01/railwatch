@@ -25,7 +25,7 @@ jobs:
         id: month
         run: echo "key=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - name: Restore this month's crawl
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: scripts/data/raw
           key: ntes-native-v1-${{ steps.month.outputs.key }}-${{ github.run_id }}
@@ -64,7 +64,7 @@ jobs:
           if [ "$phase" = "DONE" ]; then echo "done=true" >> "$GITHUB_OUTPUT"; fi
       - name: Save crawl progress
         if: always() && steps.state.outputs.skip != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: scripts/data/raw
           key: ntes-native-v1-${{ steps.month.outputs.key }}-${{ github.run_id }}
@@ -104,7 +104,7 @@ jobs:
           touch scripts/data/raw/.applied
       - name: Mark this month applied
         if: steps.crawl.outputs.done == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: scripts/data/raw
           key: ntes-native-v1-${{ steps.month.outputs.key }}-${{ github.run_id }}-applied

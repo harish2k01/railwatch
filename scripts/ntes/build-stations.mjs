@@ -4,8 +4,9 @@ import path from 'node:path';
 const raw=process.argv[2]??'scripts/data/raw';
 const status=JSON.parse(await readFile(path.join(raw,'crawl-status.json'),'utf8'));
 if(status.phase!=='DONE')throw Error('Crawl incomplete; preserving the existing directory.');
-const local=new Set(['SUB','EMU','MEMU','DEMU','DMU','MMTS','TOY','VNDM','PEXP','PAS']);
-const eligible=new Set(['RAJ','SHT','JSH','DRNT','GBR','TEJ','GT','VNDB','VNDS','SUF','AMTB','SKR','HUM','ANT','SUV','YPR','MEX','EXP','TOD','TRST','SPL']);
+// Suburban and short local services don't count. Passenger trains (PAS, PEXP) do: many stations are served only by them.
+const local=new Set(['SUB','EMU','MEMU','DEMU','DMU','MMTS','TOY','VNDM']);
+const eligible=new Set(['PAS','PEXP','RAJ','SHT','JSH','DRNT','GBR','TEJ','GT','VNDB','VNDS','SUF','AMTB','SKR','HUM','ANT','SUV','YPR','MEX','EXP','TOD','TRST','SPL']);
 const next=new Map(),unknown=new Set();let trains=0,stops=0;
 const upper=new Set(['JN','CANT','RS','HLT','PH','MG','SG','GT','KSR']);
 const title=name=>name.trim().replace(/\.$/,'').replace(/\s+/g,' ').toLowerCase().split(' ').map(w=>upper.has(w.toUpperCase())?w.toUpperCase():w.replace(/(^|[-(.])([a-z])/g,(_,p,c)=>p+c.toUpperCase())).join(' ');

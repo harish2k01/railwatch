@@ -28,9 +28,10 @@ it("rejects unknown categories instead of treating them as long-distance", () =>
   const root = fixture("DONE", "UNKNOWN"); const result = spawnSync(process.execPath, [script, "raw"], { cwd: root, encoding: "utf8" });
   expect(result.stderr).toContain("Review unknown NTES train categories"); expect(result.status).not.toBe(0);
 });
-it("excludes Passenger-only services under the long-distance policy", () => {
+it("counts Passenger stops (many stations are served only by Passenger trains), but not suburban ones", () => {
   const root = fixture("DONE", "PAS"); const result = spawnSync(process.execPath, [script, "raw"], { cwd: root, encoding: "utf8" });
-  expect(result.stderr).toContain("0 stops");
+  expect(result.stderr).toContain("1 stops");
+  const local = fixture("DONE", "EMU"); expect(spawnSync(process.execPath, [script, "raw"], { cwd: local, encoding: "utf8" }).stderr).toContain("0 stops");
   // The refusal message reports counts; no directory is published from this small fixture.
   expect(result.status).not.toBe(0);
 });
