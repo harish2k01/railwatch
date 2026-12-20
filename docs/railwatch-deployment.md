@@ -27,7 +27,7 @@ Never commit populated secrets. The chart's migration hook applies Prisma migrat
 
 The first account becomes administrator. Admin Settings controls signup availability, booking-window days, reminders, Google Calendar, ticket uploads, and calendar exports for every account. Disabled features disappear from User Settings; provider actions are also blocked on the server.
 
-Admin Settings / User Management supports invitations, temporary-password accounts, role changes, and account disabling. Temporary-password users must choose their own password before accessing plans. Invitations expire after 24 hours and can be used once. Configure SMTP in Admin Settings or through `SMTP_URL` and `EMAIL_FROM`. Without SMTP, administrators can copy and share the invitation link.
+RailWatch serves one person with no sign-in: keep it on a private network (LAN or Tailscale).
 
 Users manage username, email, phone, preferences, connections, and passwords in User Settings. Changing email requires the current password. Email/password changes sign out other sessions. Plans and tickets are private per account. Upload limits are 10 MB per PDF and 250 MB per account. Images and QR codes only extract details locally and are not stored.
 

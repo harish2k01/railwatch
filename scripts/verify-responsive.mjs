@@ -7,14 +7,12 @@ import {expect} from './browser-expect.mjs';
 /** Exercises the populated test account at phone, tablet and desktop widths in both themes. */
 /** Opens user settings: More → User settings on phones (Today has no top bar), the profile menu otherwise. */
 async function openUserSettings(page){const profile=page.getByRole("button",{name:"Open profile menu",exact:true});if(await profile.isVisible()){await page.goto(new URL("/settings",page.url()).href);return;}if(!(await page.getByRole("navigation",{name:"More destinations"}).isVisible()))await page.getByRole("navigation",{name:"Mobile navigation"}).getByRole("button",{name:"You",exact:true}).click();await page.getByRole("button",{name:"User settings",exact:true}).click();}
-export async function verifyResponsive({page,api,url,otherApi}) {
+export async function verifyResponsive({page,api,url}) {
   const curve=createECDH('prime256v1');curve.generateKeys();
   const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/railwatch-isolated-test',keys:{p256dh:curve.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url')}};
   assert.equal((await api('/api/railwatch/push','post',{action:'subscribe',subscription})).status(),200);
   assert.equal((await(await api('/api/railwatch/push','post',{action:'status',endpoint:subscription.endpoint})).json()).data.subscribed,true);
   assert.equal((await api('/api/railwatch/push','post',{action:'subscribe',subscription:{...subscription,endpoint:'https://localhost/private'}})).status(),400);
-  assert.equal((await otherApi('/api/railwatch/push','post',{action:'subscribe',subscription})).status(),409);
-  assert.equal((await otherApi('/api/railwatch/push','post',{action:'test',endpoint:subscription.endpoint})).status(),400);
   assert.equal((await api('/api/railwatch/push','post',{action:'remove',endpoint:subscription.endpoint})).status(),200);
   for (const theme of ['light','dark']) {
     const state=(await(await api('/api/railwatch/workspace')).json()).data;

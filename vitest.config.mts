@@ -13,8 +13,6 @@ export default defineConfig({
   test: {
     include: ["src/lib/**/*.test.ts"],
     environment: "node",
-    // The suites cover multi-account isolation; single-person mode has its own tests (they stub it back on).
-    env: { RAILWATCH_SINGLE_USER: "false" },
     // Shared CI runners can be far slower than a workstation; let slow runs finish instead
     // of failing on the 5s default. Tests that set their own timeout keep it.
     testTimeout: process.env.CI ? 30_000 : 5_000,

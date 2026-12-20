@@ -50,12 +50,12 @@ describe("dedicated backend runtime", {timeout:process.env.CI?60000:15000}, () =
     }finally{await server.close();log.mockRestore();}
   });
 
-  it("serves API health independently and enforces authentication and upload limits", async () => {
+  it("serves API health independently and enforces the owner check, origin and upload limits", async () => {
     const server = createBackend();
     try {
       expect((await server.inject({ method: "GET", url: "/api/health/live" })).json()).toEqual({ status: "ok" });
       expect((await server.inject({ method: "GET", url: "/api/railwatch/workspace" })).statusCode).toBe(401);
-      const invalid = await server.inject({ method: "POST", url: "/api/auth/login", headers: { origin: "https://foreign.invalid", "x-forwarded-host": "foreign.invalid", "content-type": "application/json" }, payload: "{}" });
+      const invalid = await server.inject({ method: "PATCH", url: "/api/railwatch/profile", headers: { origin: "https://foreign.invalid", "x-forwarded-host": "foreign.invalid", "content-type": "application/json" }, payload: "{}" });
       expect(invalid.statusCode).toBe(403);
       const oversize = await server.inject({ method: "PUT", url: "/api/railwatch/workspace", headers: { "content-type": "application/json" }, payload: "x".repeat(11_000_001) });
       expect(oversize.statusCode).toBe(413);

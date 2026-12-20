@@ -4,39 +4,32 @@ import * as r1 from "./routes/admin/providers/route";
 import * as r2 from "./routes/admin/providers/telegram/route";
 import * as r3 from "./routes/admin/settings/email/test/route";
 import * as r4 from "./routes/admin/settings/route";
-import * as r5 from "./routes/admin/users/[id]/route";
-import * as r6 from "./routes/admin/users/route";
-import * as r7 from "./routes/auth/forgot-password/route";
-import * as r8 from "./routes/auth/login/route";
-import * as r9 from "./routes/auth/logout/route";
-import * as r10 from "./routes/auth/reset-password/route";
-import * as r11 from "./routes/auth/session/route";
-import * as r12 from "./routes/auth/signup/route";
-import * as r13 from "./routes/auth/verify-email/route";
-import * as r14 from "./routes/health/live/route";
-import * as r15 from "./routes/health/metrics/route";
-import * as r16 from "./routes/health/ready/route";
-import * as r17 from "./routes/internal/railwatch/process/route";
-import * as r18 from "./routes/railwatch/calendar/feed/route";
-import * as r19 from "./routes/railwatch/connections/route";
-import * as r20 from "./routes/railwatch/files/[id]/route";
-import * as r21 from "./routes/railwatch/google/callback/route";
-import * as r22 from "./routes/railwatch/google/connect/route";
-import * as r23 from "./routes/railwatch/journeys/route";
-import * as r24 from "./routes/railwatch/mail/inbound/[token]/route";
-import * as r25 from "./routes/railwatch/mail/route";
-import * as r26 from "./routes/railwatch/notifications/route";
-import * as r27 from "./routes/railwatch/pnr/route";
-import * as r28 from "./routes/railwatch/profile/route";
-import * as r29 from "./routes/railwatch/push/route";
-import * as r30 from "./routes/railwatch/routines/route";
-import * as r31 from "./routes/railwatch/spend/route";
-import * as r32 from "./routes/railwatch/stats/route";
-import * as r33 from "./routes/railwatch/telegram/callback/route";
-import * as r34 from "./routes/railwatch/telegram/route";
-import * as r35 from "./routes/railwatch/views/route";
-import * as r36 from "./routes/railwatch/workspace/route";
-import * as r37 from "./routes/version/route";
+import * as r5 from "./routes/auth/session/route";
+import * as r6 from "./routes/auth/verify-email/route";
+import * as r7 from "./routes/health/live/route";
+import * as r8 from "./routes/health/metrics/route";
+import * as r9 from "./routes/health/ready/route";
+import * as r10 from "./routes/internal/railwatch/process/route";
+import * as r11 from "./routes/railwatch/calendar/feed/route";
+import * as r12 from "./routes/railwatch/connections/route";
+import * as r13 from "./routes/railwatch/files/[id]/route";
+import * as r14 from "./routes/railwatch/google/callback/route";
+import * as r15 from "./routes/railwatch/google/connect/route";
+import * as r16 from "./routes/railwatch/journeys/route";
+import * as r17 from "./routes/railwatch/mail/inbound/[token]/route";
+import * as r18 from "./routes/railwatch/mail/route";
+import * as r19 from "./routes/railwatch/notifications/route";
+import * as r20 from "./routes/railwatch/pnr/route";
+import * as r21 from "./routes/railwatch/profile/route";
+import * as r22 from "./routes/railwatch/push/route";
+import * as r23 from "./routes/railwatch/routines/route";
+import * as r24 from "./routes/railwatch/spend/route";
+import * as r25 from "./routes/railwatch/stats/route";
+import * as r26 from "./routes/railwatch/telegram/callback/route";
+import * as r27 from "./routes/railwatch/telegram/route";
+import * as r28 from "./routes/railwatch/views/route";
+import * as r29 from "./routes/railwatch/workspace/route";
+import * as r30 from "./routes/version/route";
 type Handler = (request: Request, context: {params: Promise<Record<string,string>>}) => Response | Promise<Response>;
 export const routes = [
 { method: "GET" as const, path: "/api/admin/operations", handler: r0.GET as Handler },
@@ -47,50 +40,41 @@ export const routes = [
 { method: "POST" as const, path: "/api/admin/settings/email/test", handler: r3.POST as Handler },
 { method: "GET" as const, path: "/api/admin/settings", handler: r4.GET as Handler },
 { method: "PATCH" as const, path: "/api/admin/settings", handler: r4.PATCH as Handler },
-{ method: "PATCH" as const, path: "/api/admin/users/:id", handler: r5.PATCH as Handler },
-{ method: "POST" as const, path: "/api/admin/users/:id", handler: r5.POST as Handler },
-{ method: "GET" as const, path: "/api/admin/users", handler: r6.GET as Handler },
-{ method: "POST" as const, path: "/api/admin/users", handler: r6.POST as Handler },
-{ method: "POST" as const, path: "/api/auth/forgot-password", handler: r7.POST as Handler },
-{ method: "POST" as const, path: "/api/auth/login", handler: r8.POST as Handler },
-{ method: "POST" as const, path: "/api/auth/logout", handler: r9.POST as Handler },
-{ method: "POST" as const, path: "/api/auth/reset-password", handler: r10.POST as Handler },
-{ method: "GET" as const, path: "/api/auth/session", handler: r11.GET as Handler },
-{ method: "POST" as const, path: "/api/auth/signup", handler: r12.POST as Handler },
-{ method: "POST" as const, path: "/api/auth/verify-email", handler: r13.POST as Handler },
-{ method: "GET" as const, path: "/api/health/live", handler: r14.GET as Handler },
-{ method: "GET" as const, path: "/api/health/metrics", handler: r15.GET as Handler },
-{ method: "GET" as const, path: "/api/health/ready", handler: r16.GET as Handler },
-{ method: "POST" as const, path: "/api/internal/railwatch/process", handler: r17.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/calendar/feed", handler: r18.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/calendar/feed", handler: r18.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/connections", handler: r19.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/connections", handler: r19.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/files/:id", handler: r20.GET as Handler },
-{ method: "PUT" as const, path: "/api/railwatch/files/:id", handler: r20.PUT as Handler },
-{ method: "DELETE" as const, path: "/api/railwatch/files/:id", handler: r20.DELETE as Handler },
-{ method: "GET" as const, path: "/api/railwatch/google/callback", handler: r21.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/google/connect", handler: r22.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/journeys", handler: r23.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/mail/inbound/:token", handler: r24.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/mail", handler: r25.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/mail", handler: r25.POST as Handler },
-{ method: "DELETE" as const, path: "/api/railwatch/mail", handler: r25.DELETE as Handler },
-{ method: "GET" as const, path: "/api/railwatch/notifications", handler: r26.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/notifications", handler: r26.POST as Handler },
-{ method: "POST" as const, path: "/api/railwatch/pnr", handler: r27.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/profile", handler: r28.GET as Handler },
-{ method: "PATCH" as const, path: "/api/railwatch/profile", handler: r28.PATCH as Handler },
-{ method: "GET" as const, path: "/api/railwatch/push", handler: r29.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/push", handler: r29.POST as Handler },
-{ method: "POST" as const, path: "/api/railwatch/routines", handler: r30.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/spend", handler: r31.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/spend", handler: r31.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/stats", handler: r32.GET as Handler },
-{ method: "GET" as const, path: "/api/railwatch/telegram/callback", handler: r33.GET as Handler },
-{ method: "POST" as const, path: "/api/railwatch/telegram", handler: r34.POST as Handler },
-{ method: "GET" as const, path: "/api/railwatch/views", handler: r35.GET as Handler },
-{ method: "GET" as const, path: "/api/railwatch/workspace", handler: r36.GET as Handler },
-{ method: "PUT" as const, path: "/api/railwatch/workspace", handler: r36.PUT as Handler },
-{ method: "GET" as const, path: "/api/version", handler: r37.GET as Handler }
+{ method: "GET" as const, path: "/api/auth/session", handler: r5.GET as Handler },
+{ method: "POST" as const, path: "/api/auth/verify-email", handler: r6.POST as Handler },
+{ method: "GET" as const, path: "/api/health/live", handler: r7.GET as Handler },
+{ method: "GET" as const, path: "/api/health/metrics", handler: r8.GET as Handler },
+{ method: "GET" as const, path: "/api/health/ready", handler: r9.GET as Handler },
+{ method: "POST" as const, path: "/api/internal/railwatch/process", handler: r10.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/calendar/feed", handler: r11.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/calendar/feed", handler: r11.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/connections", handler: r12.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/connections", handler: r12.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/files/:id", handler: r13.GET as Handler },
+{ method: "PUT" as const, path: "/api/railwatch/files/:id", handler: r13.PUT as Handler },
+{ method: "DELETE" as const, path: "/api/railwatch/files/:id", handler: r13.DELETE as Handler },
+{ method: "GET" as const, path: "/api/railwatch/google/callback", handler: r14.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/google/connect", handler: r15.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/journeys", handler: r16.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/mail/inbound/:token", handler: r17.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/mail", handler: r18.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/mail", handler: r18.POST as Handler },
+{ method: "DELETE" as const, path: "/api/railwatch/mail", handler: r18.DELETE as Handler },
+{ method: "GET" as const, path: "/api/railwatch/notifications", handler: r19.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/notifications", handler: r19.POST as Handler },
+{ method: "POST" as const, path: "/api/railwatch/pnr", handler: r20.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/profile", handler: r21.GET as Handler },
+{ method: "PATCH" as const, path: "/api/railwatch/profile", handler: r21.PATCH as Handler },
+{ method: "GET" as const, path: "/api/railwatch/push", handler: r22.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/push", handler: r22.POST as Handler },
+{ method: "POST" as const, path: "/api/railwatch/routines", handler: r23.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/spend", handler: r24.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/spend", handler: r24.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/stats", handler: r25.GET as Handler },
+{ method: "GET" as const, path: "/api/railwatch/telegram/callback", handler: r26.GET as Handler },
+{ method: "POST" as const, path: "/api/railwatch/telegram", handler: r27.POST as Handler },
+{ method: "GET" as const, path: "/api/railwatch/views", handler: r28.GET as Handler },
+{ method: "GET" as const, path: "/api/railwatch/workspace", handler: r29.GET as Handler },
+{ method: "PUT" as const, path: "/api/railwatch/workspace", handler: r29.PUT as Handler },
+{ method: "GET" as const, path: "/api/version", handler: r30.GET as Handler }
 ];
