@@ -1,6 +1,7 @@
 // Derive the bundled directory exclusively from a completed NTES crawl.
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import {keepNames} from './names.mjs';
 const raw=process.argv[2]??'scripts/data/raw';
 const status=JSON.parse(await readFile(path.join(raw,'crawl-status.json'),'utf8'));
 if(status.phase!=='DONE')throw Error('Crawl incomplete; preserving the existing directory.');
@@ -25,8 +26,8 @@ for(const file of (await readdir(path.join(raw,'schedules'))).filter(f=>f.endsWi
 if(unknown.size)throw Error(`Review unknown NTES train categories before publishing: ${[...unknown].join(', ')}`);
 const previous=new Map(JSON.parse(await readFile('src/data/stations.json','utf8')));
 if(trains<5000||stops<45000||next.size<6500||next.size<previous.size*.9)throw Error(`Incomplete or unusually reduced directory: ${trains} trains, ${stops} stops, ${next.size} stations. Existing file preserved.`);
-const rows=[...next].sort(([a],[b])=>a.localeCompare(b));
-const added=rows.filter(([c])=>!previous.has(c)),dropped=[...previous].filter(([c])=>!next.has(c)),renamed=rows.filter(([c,n])=>previous.has(c)&&previous.get(c)!==n);
-const report=`NTES: ${trains} schedules, ${stops} eligible stops, ${rows.length} stations.\n\n`+[['Added',added],['Dropped',dropped],['Names changed',renamed]].map(([label,items])=>`**${label} (${items.length}):** ${items.map(([c,n])=>`${c}: ${n}`).join(', ')||'none'}`).join('\n\n');
+const rows=[...keepNames(previous,next)].sort(([a],[b])=>a.localeCompare(b));
+const added=rows.filter(([c])=>!previous.has(c)),dropped=[...previous].filter(([c])=>!next.has(c)),differ=rows.filter(([c,n])=>previous.has(c)&&next.get(c)!==n).length;
+const report=`NTES: ${trains} schedules, ${stops} eligible stops, ${rows.length} stations.\n\n`+[['Added',added],['Dropped',dropped]].map(([label,items])=>`**${label} (${items.length}):** ${items.map(([c,n])=>`${c}: ${n}`).join(', ')||'none'}`).join('\n\n')+`\n\nExisting names are kept; NTES spells ${differ} of them differently.`;
 if(process.env.STATIONS_SUMMARY)await writeFile(process.env.STATIONS_SUMMARY,report+'\n');
 await writeFile('src/data/stations.json',JSON.stringify(rows)+'\n');console.log(report);
