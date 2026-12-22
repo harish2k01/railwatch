@@ -128,6 +128,9 @@ export function generateJourneys(raw: Rule, today = todayIST(), settings = EMPTY
 }
 /** Identifies occurrence records that routine edits and removal must retain. */
 function protectedRoutineOccurrence(journey:Journey,today:string){return journey.status!=="needs_booking"||Boolean(journey.manualOverride||journey.archivedAt)||journey.date<today;}
+const CHOICES = ["notes", "timeOffKept", "oneWay", "reminderOverride", "bookingType", "tatkalClass", "trainOriginDate", "checked", "checkSkipped", "checkExtra"] as const;
+/** Carries what the person chose for one planned trip onto its regenerated copy (routines are topped up on every save). */
+function keepChoices(next: Journey, old: Journey): Journey { return { ...next, ...Object.fromEntries(CHOICES.filter(k => old[k] !== undefined).map(k => [k, old[k]])) }; }
 /** Regenerates a routine while retaining booked tickets and individually changed journeys. */
 export function saveRule(planner: Planner, rule: Rule, today = todayIST()): Planner {
   const generated = generateJourneys({...rule,windowDays:planner.settings.bookingWindowDays}, today, planner.settings);
@@ -135,7 +138,7 @@ export function saveRule(planner: Planner, rule: Rule, today = todayIST()): Plan
   // Preserve booked tickets and explicit exceptions, including dates removed from the rule.
   const preserved = planner.journeys.filter(j => j.ruleId !== rule.id || protectedRoutineOccurrence(j,today));
   const preservedIds = new Set(preserved.map(j => j.id));
-  const additions = generated.filter(j => !preservedIds.has(j.id)).map(j => ({ ...j, notes: existing.get(j.id)?.notes ?? "" }));
+  const additions = generated.filter(j => !preservedIds.has(j.id)).map(j => { const old = existing.get(j.id); return old ? keepChoices(j, old) : j; });
   return { ...planner, rules: [...planner.rules.filter(r => r.id !== rule.id), rule], journeys: [...preserved, ...additions] };
 }
 /** Removes a routine and untouched future plans while preserving tickets, exceptions and history. */
