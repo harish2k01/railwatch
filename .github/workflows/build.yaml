@@ -17,8 +17,7 @@ defaults:
   run:
     shell: bash
 
-# Checks, browser tests and the container build run in parallel on homelab runners
-# (fork PRs use GitHub-hosted runners). The label check needs no homelab slot.
+# Checks, browser tests and the container build run in parallel on GitHub-hosted runners.
 jobs:
   release-label:
     runs-on: ubuntu-latest
@@ -29,7 +28,7 @@ jobs:
             const selected = context.payload.pull_request.labels.filter(label => ["major", "minor", "patch"].includes(label.name));
             if (selected.length !== 1) core.setFailed("Add exactly one release label: major, minor, or patch.");
 
-  # The advisory check needs only the lockfile, so it runs on a GitHub-hosted runner in seconds.
+  # The advisory check needs only the lockfile.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -40,7 +39,7 @@ jobs:
       - run: npm audit --package-lock-only --audit-level=high
 
   checks:
-    runs-on: ${{ github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'railwatch-runner' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
       postgres:
@@ -76,7 +75,7 @@ jobs:
       - run: npm run test:coverage
 
   e2e:
-    runs-on: ${{ github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'railwatch-runner' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
       postgres:
@@ -109,9 +108,7 @@ jobs:
       # Download the browser while the production build compiles.
       - name: Build and install Chromium
         run: |
-          # The prebuilt runner image already has Chromium's system libraries.
-          deps=--with-deps; [ -n "${RAILWATCH_PREBUILT_RUNNER:-}" ] && deps=
-          npx playwright install $deps chromium > playwright-install.log 2>&1 &
+          npx playwright install --with-deps chromium > playwright-install.log 2>&1 &
           browsers=$!
           npm run build
           wait "$browsers" || { cat playwright-install.log; exit 1; }
@@ -125,22 +122,11 @@ jobs:
           retention-days: 7
 
   container:
-    runs-on: ${{ github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'railwatch-runner' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      BUILDKIT_MIRROR_CONFIG: |
-        [registry."docker.io"]
-          mirrors = ["zot.zot.svc.cluster.local:5000"]
-        [registry."zot.zot.svc.cluster.local:5000"]
-          http = true
-      HOMELAB_NPM_REGISTRY: http://verdaccio.verdaccio.svc.cluster.local:4873/
     steps:
       - uses: actions/checkout@v6
-      # Homelab runners pull Docker Hub base images through the in-cluster mirror.
       - uses: docker/setup-buildx-action@v4
-        with:
-          driver-opts: network=host
-          buildkitd-config-inline: ${{ runner.environment == 'self-hosted' && env.BUILDKIT_MIRROR_CONFIG || '' }}
       # Reads the layer cache published by releases; pull requests never write it.
       - name: Build container
         uses: docker/build-push-action@v7
@@ -149,7 +135,6 @@ jobs:
           push: false
           build-args: |
             APP_VERSION=pr-${{ github.event.pull_request.number }}
-            NPM_CONFIG_REGISTRY=${{ runner.environment == 'self-hosted' && env.HOMELAB_NPM_REGISTRY || 'https://registry.npmjs.org/' }}
           tags: ghcr.io/${{ github.repository }}:pr-${{ github.event.pull_request.number }}
           cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache
 

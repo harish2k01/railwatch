@@ -16,7 +16,7 @@ defaults:
     shell: bash
 jobs:
   publish:
-    runs-on: railwatch-runner
+    runs-on: ubuntu-latest
     outputs:
       digest: ${{ steps.promote.outputs.digest }}
       latest: ${{ steps.promote.outputs.latest }}
@@ -24,22 +24,12 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag }}
       RELEASE_SHA: ${{ inputs.sha }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      BUILDKIT_MIRROR_CONFIG: |
-        [registry."docker.io"]
-          mirrors = ["zot.zot.svc.cluster.local:5000"]
-        [registry."zot.zot.svc.cluster.local:5000"]
-          http = true
-      HOMELAB_NPM_REGISTRY: http://verdaccio.verdaccio.svc.cluster.local:4873/
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Install workflow tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ca-certificates curl git gh jq unzip python3 build-essential
       - name: Verify immutable release identity
         shell: bash
         run: |
@@ -50,11 +40,7 @@ jobs:
           test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$RELEASE_SHA"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
           echo "VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
-      # Homelab runners pull Docker Hub base images through the in-cluster mirror.
       - uses: docker/setup-buildx-action@v4
-        with:
-          driver-opts: network=host
-          buildkitd-config-inline: ${{ runner.environment == 'self-hosted' && env.BUILDKIT_MIRROR_CONFIG || '' }}
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -84,7 +70,6 @@ jobs:
           push: true
           build-args: |
             APP_VERSION=${{ inputs.tag }}
-            NPM_CONFIG_REGISTRY=${{ runner.environment == 'self-hosted' && env.HOMELAB_NPM_REGISTRY || 'https://registry.npmjs.org/' }}
           tags: ${{ env.IMAGE }}:sha-${{ inputs.sha }}
           # Reuse unchanged layers (npm ci, Prisma generate) and refresh the cache that
           # pull-request builds read.
@@ -126,7 +111,7 @@ jobs:
       app_name: railwatch
       image_tag: ${{ inputs.tag }}
       image_digest: ${{ needs.publish.outputs.digest }}
-      runner: railwatch-runner
+      runner: ubuntu-latest
     secrets:
       GH_APP_ID: ${{ secrets.GH_APP_ID }}
       GH_APP_PRIVATE_KEY: ${{ secrets.GH_APP_PRIVATE_KEY }}

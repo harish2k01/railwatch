@@ -12,7 +12,7 @@ defaults:
   run:
     shell: bash
 jobs:
-  # The advisory check needs only the lockfile, so it runs on a GitHub-hosted runner in seconds.
+  # The advisory check needs only the lockfile.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -56,7 +56,7 @@ jobs:
   verify:
     needs: gate
     if: needs.gate.outputs.skip_verify != 'true'
-    runs-on: railwatch-runner
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
       postgres:
@@ -93,7 +93,6 @@ jobs:
       # No separate production build: the publish job's container build compiles the app
       # and fails the release on any build error.
 
-  # Release planning only calls the GitHub API, so it runs on a GitHub-hosted runner.
   plan:
     needs: [audit, gate, verify]
     if: ${{ !cancelled() && needs.audit.result == 'success' && needs.gate.result == 'success' && (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
