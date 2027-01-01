@@ -95,7 +95,6 @@ For recovery and monitoring, see [reminder operations](docs/reminder-operations.
 
 For paginated journey lists, encrypted search and remaining scaling work, see [account scale](docs/account-scale.md). For staged row storage, scheduler limits and rollback, see [workspace storage](docs/workspace-storage.md).
 
-For desktop Board/List views, travel-date ranges, quick filters and matching counts, see [journey workspace](docs/journey-workspace.md).
 
 For the brand colours, logo, icons and station directory, see [design system](docs/design-system.md).
 
