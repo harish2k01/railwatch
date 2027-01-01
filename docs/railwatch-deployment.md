@@ -1,6 +1,6 @@
 # RailWatch Deployment
 
-Today is at `/`, authentication at `/login`, and each section has its own route (`/journeys`, `/calendar`, `/time-off`, `/settings`, and `/settings/workspace/*` for administrators). PostgreSQL holds private account workspaces, encrypted tickets, jobs, and provider credentials.
+Today is at `/`, and the other pages at `/trips`, `/plan`, `/tickets` and `/settings`. PostgreSQL holds private account workspaces, encrypted tickets, jobs, and provider credentials.
 
 ## Local Run
 

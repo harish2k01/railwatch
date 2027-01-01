@@ -9,21 +9,24 @@ import { todayIST,isDay,addDays,weekday,type Journey } from "./travel-planner";
 import { loadWorkspace } from "./railwatch-store";
 
 const day=z.string().refine(value=>!value||isDay(value));
-export const journeyQuerySchema=z.object({view:z.enum(["board","list","completed","archive","tickets"]).default("board"),status:z.enum(["all","ready","needs_booking","booked","cancellation_needed","cancelled"]).default("all"),quick:z.enum(["all","booking_week","travel_week","cancellation","no_ticket"]).default("all"),weekStartsOn:z.coerce.number().int().min(0).max(1).default(0),q:z.string().max(120).default(""),rule:z.string().max(128).default(""),from:day.default(""),to:day.default(""),range:z.enum(["upcoming","past","all"]).default("upcoming"),sort:z.enum(["travel","booking"]).default("travel"),cursor:z.string().max(512).default(""),column:z.enum(["all","needs_booking","booked","cancellation_needed","cancelled"]).optional()}).refine(input=>!input.from||!input.to||input.from<=input.to,{message:"Travel end date must be on or after the start date.",path:["to"]});
+export const journeyQuerySchema=z.object({view:z.enum(["board","list","completed","archive","tickets","past"]).default("board"),status:z.enum(["all","ready","needs_booking","booked","cancellation_needed","cancelled"]).default("all"),quick:z.enum(["all","booking_week","travel_week","cancellation","no_ticket"]).default("all"),weekStartsOn:z.coerce.number().int().min(0).max(1).default(0),q:z.string().max(120).default(""),rule:z.string().max(128).default(""),from:day.default(""),to:day.default(""),range:z.enum(["upcoming","past","all"]).default("upcoming"),sort:z.enum(["travel","booking","recent"]).default("travel"),cursor:z.string().max(512).default(""),column:z.enum(["all","needs_booking","booked","cancellation_needed","cancelled"]).optional()}).refine(input=>!input.from||!input.to||input.from<=input.to,{message:"Travel end date must be on or after the start date.",path:["to"]});
 export type JourneyQuery=z.infer<typeof journeyQuerySchema>;
 export type JourneyQuickFilter=JourneyQuery["quick"];
 export type JourneyPage={items:Journey[];nextCursor:string|null;total:number};
-export type JourneyPages={revision:number;pages:Record<string,JourneyPage>;filteredTotals?:{board:number;completed:number;archive:number};totals:{board:number;completed:number;archive:number;booked:number;ready:number;toCancel:number;noTicket:number;bookingWeek:number;travelWeek:number}};
+export type JourneyPages={revision:number;pages:Record<string,JourneyPage>;filteredTotals?:{board:number;completed:number;archive:number;past:number};totals:{board:number;completed:number;archive:number;booked:number;ready:number;toCancel:number;noTicket:number;bookingWeek:number;travelWeek:number}};
 
 /** Builds the list index lazily and refreshes it at an IST day boundary. */
 export async function ensureJourneyIndex(now=new Date()){
   const record=await prisma.railWorkspace.findUnique({where:{id: WORKSPACE_ID},select:{version:true,listVersion:true,listDay:true}});
   if(!record||record.version!==record.listVersion||record.listDay!==indexDay(now))await loadWorkspace(now);
 }
+/** Everything that is over: travelled, cancelled, skipped or archived, and trips whose day has gone. */
+const isPast=(today:string):Prisma.RailJourneyWhereInput=>({OR:[{archived:true},{status:{in:["completed","cancelled","skipped"]}},{date:{lt:today}}]});
 /** Applies date, status and routine constraints to indexed journey queries. */
 export function journeyWhere(input:JourneyQuery,now=new Date(),allViews=false):Prisma.RailJourneyWhereInput{
   const today=todayIST(now),conditions:Prisma.RailJourneyWhereInput[]=[];
-  if(!allViews&&input.view!=="tickets"){
+  if(!allViews&&input.view==="past")conditions.push(isPast(today));
+  else if(!allViews&&input.view!=="tickets"){
     conditions.push({archived:input.view==="archive"});
     if(input.view!=="archive")conditions.push({status:input.view==="completed"?"completed":{not:"completed"}});
     if(input.range==="past")conditions.push({date:{lt:today}});
@@ -76,12 +79,12 @@ export async function readJourneyPages(input:JourneyQuery,now=new Date()):Promis
     const groups=await tx.railJourney.groupBy({by:["status"],where,_count:{_all:true}});
     const counts=new Map(groups.map(g=>[g.status,g._count._all]));
     const scopedGroups=await tx.railJourney.groupBy({by:["archived","status"],where:scope,_count:{_all:true}});
-    const filteredTotals={board:0,completed:0,archive:0};
+    const filteredTotals={board:0,completed:0,archive:0,past:await tx.railJourney.count({where:{AND:[isPast(today),scope]}})};
     for(const row of scopedGroups)filteredTotals[row.archived?"archive":row.status==="completed"?"completed":"board"]+=row._count._all;
 
     const columns=input.column?[input.column]:input.view==="board"?["needs_booking","booked","cancellation_needed","cancelled"]:["all"];
     const pages:Record<string,JourneyPage>={};
-    for(const column of columns){const selected:Prisma.RailJourneyWhereInput={AND:[where,...(column==="all"?[]:[{status:column==="cancelled"?{in:["cancelled","skipped"]}:column}])]};const rows=await tx.railJourney.findMany({where:selected,orderBy:[input.sort==="booking"?{bookingAt:"asc"}:{date:"asc"},{id:"asc"}],take:31,...(after?{cursor:{id:after.id},skip:1}:{}),select:{id:true,payload:true}});pages[column]={items:rows.slice(0,30).map(r=>JSON.parse(decryptSecret(r.payload)!) as Journey),total:column==="all"?groups.reduce((sum,g)=>sum+g._count._all,0):column==="cancelled"?(counts.get("cancelled")??0)+(counts.get("skipped")??0):counts.get(column)??0,nextCursor:rows.length>30?Buffer.from(JSON.stringify({id:rows[29].id,version:workspace.version,query:fingerprint,column})).toString("base64url"):null};}
+    for(const column of columns){const selected:Prisma.RailJourneyWhereInput={AND:[where,...(column==="all"?[]:[{status:column==="cancelled"?{in:["cancelled","skipped"]}:column}])]};const rows=await tx.railJourney.findMany({where:selected,orderBy:[input.sort==="booking"?{bookingAt:"asc"}:{date:input.sort==="recent"?"desc":"asc"},{id:"asc"}],take:31,...(after?{cursor:{id:after.id},skip:1}:{}),select:{id:true,payload:true}});pages[column]={items:rows.slice(0,30).map(r=>JSON.parse(decryptSecret(r.payload)!) as Journey),total:column==="all"?groups.reduce((sum,g)=>sum+g._count._all,0):column==="cancelled"?(counts.get("cancelled")??0)+(counts.get("skipped")??0):counts.get(column)??0,nextCursor:rows.length>30?Buffer.from(JSON.stringify({id:rows[29].id,version:workspace.version,query:fingerprint,column})).toString("base64url"):null};}
     return {revision:workspace.version,pages,totals,filteredTotals};
   },{timeout:60000});
 }

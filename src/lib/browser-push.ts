@@ -39,7 +39,7 @@ export async function sendBrowserPush(deviceId: string, message: string, tag: st
   if (!validPushEndpoint(subscription.endpoint)) throw new ApiError(400, "Unsupported browser push service.");
   const identity = await pushIdentity();
   try {
-    await webpush.sendNotification(subscription, JSON.stringify({ title: "RailWatch", body: message, tag, actions, url: tag.startsWith("railwatch-journey-") ? journeyLink(tag.slice("railwatch-journey-".length)) : "/journeys" }), {
+    await webpush.sendNotification(subscription, JSON.stringify({ title: "RailWatch", body: message, tag, actions, url: tag.startsWith("railwatch-journey-") ? journeyLink(tag.slice("railwatch-journey-".length)) : "/trips" }), {
       // Without high urgency, a phone that is asleep may hold the reminder until it next wakes.
       TTL: pushLifetime(usefulUntil), urgency: "high", timeout: 15000,
       // Apple publishes IPv6 addresses even on hosts without usable IPv6 egress.

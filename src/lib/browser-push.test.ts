@@ -23,7 +23,7 @@ it("sends encrypted subscription data with a stable journey tag and removes expi
   mocks.send.mockResolvedValue({});
   await sendBrowserPush("device", "Book your train", "railwatch-journey-j1");
   expect(mocks.find).toHaveBeenCalledWith({ where: { id: "device" } });
-  expect(JSON.parse(mocks.send.mock.lastCall?.[1])).toMatchObject({ tag: "railwatch-journey-j1", url: "/journeys?journey=j1" });
+  expect(JSON.parse(mocks.send.mock.lastCall?.[1])).toMatchObject({ tag: "railwatch-journey-j1", url: "/trips?journey=j1" });
   mocks.send.mockRejectedValue({ statusCode: 410 });
   await sendBrowserPush("device", "Book", "same-tag");
   expect(mocks.remove).toHaveBeenCalledWith({ where: { id: "device" } });

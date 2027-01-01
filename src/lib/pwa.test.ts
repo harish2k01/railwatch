@@ -46,9 +46,9 @@ it("shows a replaceable journey notification and opens only the same-origin jour
   });
   let pending:Promise<unknown>|undefined;
   handlers.push({data:{json:()=>({title:"RailWatch",body:"Book this journey",tag:"railwatch-journey-1",url:"https://evil.test"})},waitUntil:(value:Promise<unknown>)=>{pending=value;}});
-  await pending;expect(notification).toMatchObject({title:"RailWatch",options:{tag:"railwatch-journey-1",renotify:true,data:{url:"/journeys"}}});
+  await pending;expect(notification).toMatchObject({title:"RailWatch",options:{tag:"railwatch-journey-1",renotify:true,data:{url:"/trips"}}});
   handlers.notificationclick({notification:{close:()=>{}},waitUntil:(value:Promise<unknown>)=>{pending=value;}});
-  await pending;expect(opened).toBe("https://railwatch.test/journeys");
+  await pending;expect(opened).toBe("https://railwatch.test/trips");
 });
 
 
@@ -56,7 +56,7 @@ it("opens the encoded journey from push data and rejects external click destinat
   const handlers:Record<string,(event:unknown)=>void>={};let shown:{url:string}|undefined,opened="",pending:Promise<unknown>|undefined;
   runInNewContext(readFileSync("public/sw.js","utf8"),{URL,encodeURIComponent,self:{location:{origin:"https://railwatch.test"},addEventListener:(type:string,handler:(event:unknown)=>void)=>{handlers[type]=handler;},registration:{showNotification:async(_title:string,options:{data:{url:string}})=>{shown=options.data;}},clients:{matchAll:async()=>[],openWindow:async(url:string)=>{opened=url;}}}});
   handlers.push({data:{json:()=>({url:"/journeys?journey=trip%26return"})},waitUntil:(value:Promise<unknown>)=>{pending=value;}});await pending;
-  expect(shown?.url).toBe("/journeys?journey=trip%26return");
-  handlers.notificationclick({notification:{data:shown,close:()=>{}},waitUntil:(value:Promise<unknown>)=>{pending=value;}});await pending;expect(opened).toBe("https://railwatch.test/journeys?journey=trip%26return");
-  handlers.notificationclick({notification:{data:{url:"https://evil.test"},close:()=>{}},waitUntil:(value:Promise<unknown>)=>{pending=value;}});await pending;expect(opened).toBe("https://railwatch.test/journeys");
+  expect(shown?.url).toBe("/trips?journey=trip%26return");
+  handlers.notificationclick({notification:{data:shown,close:()=>{}},waitUntil:(value:Promise<unknown>)=>{pending=value;}});await pending;expect(opened).toBe("https://railwatch.test/trips?journey=trip%26return");
+  handlers.notificationclick({notification:{data:{url:"https://evil.test"},close:()=>{}},waitUntil:(value:Promise<unknown>)=>{pending=value;}});await pending;expect(opened).toBe("https://railwatch.test/trips");
 });

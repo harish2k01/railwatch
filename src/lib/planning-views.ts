@@ -14,7 +14,9 @@ export type PlanningQuery=z.infer<typeof planningQuerySchema>;
 export type CalendarCounts=Record<string,{journeys:number;bookings:number;cancellations:number}>;
 /** Do next warnings worked out from every upcoming trip: overlapping trips, booked trips with no way back, and WL/RAC tickets. */
 export type DashboardWarnings={clashes:[Journey,Journey][];noReturn:Journey[];waitlisted:Journey[];secondTickets:Journey[];bookMany:boolean};
-export type DashboardView={remindersOn?:boolean;revision:number;conflicts:Journey[];warnings?:DashboardWarnings;totals:{booked:number;ready:number;completed:number;toCancel:number;attention:number;upcoming:number;noTicket?:number};attention:Journey[];upcoming:Journey[];bookingSoon:Journey[];week:CalendarCounts};
+/** What's planned and booked from today for one regular trip. */
+export type RoutineCounts=Record<string,{planned:number;booked:number}>;
+export type DashboardView={/** Trips inside the booking window, soonest first. */window?:Journey[];/** Trips on upcoming days off, kept or not. */onDaysOff?:Journey[];routines?:RoutineCounts;remindersOn?:boolean;revision:number;conflicts:Journey[];warnings?:DashboardWarnings;totals:{booked:number;ready:number;completed:number;toCancel:number;attention:number;upcoming:number;noTicket?:number};attention:Journey[];upcoming:Journey[];bookingSoon:Journey[];week:CalendarCounts};
 export type CalendarView={revision:number;journeys:Journey[];counts:CalendarCounts;total:number;nextCursor:string|null};
 /** Decrypts only the explicitly selected index records. */
 function decode(rows:{payload:string}[]){return rows.map(row=>JSON.parse(decryptSecret(row.payload)!) as Journey);}
@@ -59,14 +61,17 @@ export async function readPlanningView(input:PlanningQuery,now=new Date()):Promi
       // Plan 3.1: planned or booked trips on upcoming time off, unless the user chose to keep them.
       const meta=await storedPlanner(tx,workspace,[]),holidays=meta.holidays.map(h=>h.date).filter(d=>d>=today);
       const onTimeOff=holidays.length?await tx.railJourney.findMany({where:{...active,date:{in:[...new Set(holidays)].slice(0,400)},status:{in:["needs_booking","booked"]}},orderBy:[{date:"asc"},{id:"asc"}],take:20,select:{payload:true}}):[];
-      const conflicts=decode(onTimeOff).filter(j=>!j.timeOffKept);
+      const onDaysOff=decode(onTimeOff),conflicts=onDaysOff.filter(j=>!j.timeOffKept);
       // Whether any reminder channel is on (a device or Telegram).
       const [pushes,telegram]=await Promise.all([tx.railPush.count({where:{}}),tx.railTelegram.findUnique({where:{id: WORKSPACE_ID},select:{enabled:true,chatId:true}})]);
       const remindersOn=pushes>0||Boolean(telegram?.enabled&&telegram.chatId);
       // Every upcoming trip (bounded) for the Do next warnings; there are dozens, not thousands.
       const trips=decode(await tx.railJourney.findMany({where:{...active,date:{gte:today},status:{in:["needs_booking","booked"]}},orderBy:[{date:"asc"},{id:"asc"}],take:500,select:{payload:true}}));
       const warnings:DashboardWarnings={clashes:clashes(trips,today).slice(0,5),noReturn:missingReturns(trips,today,meta.settings.bookingWindowDays).slice(0,3),waitlisted:waitlistedTrips(trips,today).slice(0,5),secondTickets:ticketsToCancel(trips,today).slice(0,5),bookMany:totals.ready>=BOOK_MANY_AT};
-      return {remindersOn,revision,conflicts,warnings,totals,attention:decode([...ready,...cancelling]),upcoming:decode(upcoming),bookingSoon:decode(bookingSoon),week};
+      const routines:RoutineCounts={};
+      for(const j of trips)if(j.ruleId){const c=routines[j.ruleId]??(routines[j.ruleId]={planned:0,booked:0});if(j.status==="booked")c.booked++;else c.planned++;}
+      const until=addDays(today,Math.max(7,meta.settings.bookingWindowDays));
+      return {window:trips.filter(j=>j.date<=until).slice(0,120),onDaysOff,routines,remindersOn,revision,conflicts,warnings,totals,attention:decode([...ready,...cancelling]),upcoming:decode(upcoming),bookingSoon:decode(bookingSoon),week};
     }
     const from=input.from!,to=input.to!,query=stableHash(JSON.stringify({...input,cursor:""}));
     let after:string|undefined;

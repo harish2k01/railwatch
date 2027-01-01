@@ -14,7 +14,7 @@ import { BrowserPush } from "@/components/browser-push";
 import { Connections } from "./connections";
 
 import {PreferenceTask,reminderSummary} from "./preference-task";
-import {useMobileWorkspace} from "./mobile-workspace";
+import {useMedia} from "./use-media";
 import m from "./mobile-workspace.module.css";
 import s from "./planner.module.css";
 import { ChecklistSettings } from "./checklist-settings";
@@ -22,7 +22,7 @@ type Availability={telegramReady:boolean;googleReady:boolean};
 const TABS=[{id:"preferences",label:"Preferences",icon:SlidersHorizontal},{id:"connections",label:"Connections",icon:Plug}] as const;
 /** Edits preferences and connections. */
 export function Profile({inline=false,openSettings,variant="avatar",theme,docked=false,settingsRef,policy,planner,commit,backup,restore,exportCalendar}:{inline?:boolean|string;openSettings?:()=>void;settingsRef?:Ref<{open:(section?:string)=>void}>;docked?:boolean;variant?:"avatar"|"sidebar";theme?:{label:string;toggle:()=>void};policy:FeaturePolicy;planner:Planner;commit:(planner:Planner,message:string)=>Promise<boolean>;notice:(message:string)=>void;fail:(message:string)=>void;backup:()=>void;restore:(file?:File)=>void;exportCalendar:()=>void}){
-const mobile=useMobileWorkspace();const guard=useSettingsGuard();const [settingsVersion,setSettingsVersion]=useState(0);
+const mobile=useMedia("(max-width: 768px)");const guard=useSettingsGuard();const [settingsVersion,setSettingsVersion]=useState(0);
 const [available,setAvailable]=useState<Availability>();
 const root=useRef<HTMLDivElement>(null),dialog=useRef<HTMLDialogElement>(null),passwordForm=useRef<HTMLFormElement>(null),trigger=useRef<HTMLButtonElement>(null);const [telegramResult]=useState(()=>typeof window!=="undefined"?new URL(window.location.href).searchParams.get("telegram"):null);const [menu,setMenu]=useState(false),[drawer,setDrawer]=useState(Boolean(telegramResult)),[tab,setTab]=useState<string>(telegramResult?"connections":"preferences"),[busy,setBusy]=useState(false),[error,setError]=useState(telegramResult&&telegramResult!=="connected"?"Telegram authorization did not complete. Try again, or use Pair With Code.":""),[toast,setToast]=useState(telegramResult==="connected"?"Telegram connected. Send a test reminder to check delivery.":"");
 useImperativeHandle(settingsRef,()=>({open:(section?:string)=>{setMenu(false);setTab(section??(mobile?"overview":"preferences"));setDrawer(true);}}));
