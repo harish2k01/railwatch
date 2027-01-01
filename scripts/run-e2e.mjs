@@ -14,7 +14,7 @@ const backend = spawn(process.execPath, ["build/backend/server.mjs"], { env: { .
 await cp(".next/static", ".next/standalone/.next/static", { recursive: true });
 await cp("public", ".next/standalone/public", { recursive: true });
 const frontendEnv = { ...env };
-for (const key of ["DATABASE_URL", "APP_ENCRYPTION_KEY", "CRON_SECRET", "SMTP_URL", "GOOGLE_CLIENT_SECRET", "WHATSAPP_ACCESS_TOKEN"]) delete frontendEnv[key];
+for (const key of ["DATABASE_URL", "APP_ENCRYPTION_KEY", "CRON_SECRET", "GOOGLE_CLIENT_SECRET"]) delete frontendEnv[key];
 const server = spawn(process.execPath, [".next/standalone/server.js"], { env: frontendEnv, stdio: "inherit" });
 let code = 1;
 try {
@@ -26,7 +26,7 @@ try {
     await delay(1000);
   }
   if (!ready) throw new Error("Production server did not become ready.");
-  for (const script of ["scripts/verify-railwatch.mjs","scripts/verify-document-experience.mjs"]) {
+  for (const script of process.env.E2E_SCRIPTS?.split(",") ?? ["scripts/verify-railwatch.mjs","scripts/verify-document-experience.mjs"]) {
     const test = spawn(process.execPath, [script], { env, stdio: "inherit" });
     code = await new Promise((resolve) => { test.once("error", () => resolve(1)); test.once("exit", (value) => resolve(value ?? 1)); });
     if (code) break;

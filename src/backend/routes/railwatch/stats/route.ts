@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { WORKSPACE_ID } from "@/lib/workspace-id";
 import { prisma } from "@/lib/db";
 import { jsonData, routeError } from "@/lib/http";
 import { statYears, yearStats } from "@/lib/stats";
@@ -11,11 +11,10 @@ import { storedPlanner } from "@/lib/workspace-storage";
  */
 export async function GET(request: Request) {
   try {
-    const user = await requireUser();
     const today = todayIST();
-    const workspace = await prisma.railWorkspace.findUnique({ where: { userId: user.id }, select: { payload: true, storageVersion: true } });
+    const workspace = await prisma.railWorkspace.findUnique({ where: { id: WORKSPACE_ID }, select: { payload: true, storageVersion: true } });
     if (!workspace) return jsonData({ years: [Number(today.slice(0, 4))], stats: yearStats([], Number(today.slice(0, 4)), today) });
-    const { journeys } = await storedPlanner(prisma, user.id, workspace);
+    const { journeys } = await storedPlanner(prisma, workspace);
     const years = statYears(journeys, today);
     const asked = Number(new URL(request.url).searchParams.get("year"));
     const year = years.includes(asked) ? asked : years[0];

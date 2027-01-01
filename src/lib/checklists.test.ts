@@ -57,14 +57,14 @@ describe("checklist reminder", () => {
   const now = new Date("2027-01-09T00:00:00Z");
   it("comes at 20:00 the evening before a booked trip with items left", () => {
     expect(checklistNudgeAt(trip())?.toISOString()).toBe("2027-01-09T14:30:00.000Z");
-    const jobs = reminderJobs({ ...planner, journeys: [trip()] }, now, undefined, ["phone"]).filter(j => j.type === "checklist");
+    const jobs = reminderJobs({ ...planner, journeys: [trip()] }, now,["phone"]).filter(j => j.type === "checklist");
     expect(jobs).toHaveLength(1);
     expect(jobs[0].message).toBe(`3 items left on your checklist for AAA to BBB tomorrow: ${TICKET_ITEM}, ID proof, Blanket.`);
   });
   it("isn't sent when everything is handled or it's turned off", () => {
     const done = ["ID proof", "Blanket", TICKET_ITEM].reduce((j, i) => setChecked(j, i, true), trip());
-    expect(reminderJobs({ ...planner, journeys: [done] }, now, undefined, ["phone"]).some(j => j.type === "checklist")).toBe(false);
-    expect(reminderJobs({ ...planner, journeys: [trip()], settings: { ...planner.settings, checklistNudge: false } }, now, undefined, ["phone"]).some(j => j.type === "checklist")).toBe(false);
-    expect(reminderJobs({ ...planner, journeys: [trip({ status: "needs_booking" })] }, now, undefined, ["phone"]).some(j => j.type === "checklist")).toBe(false);
+    expect(reminderJobs({ ...planner, journeys: [done] }, now,["phone"]).some(j => j.type === "checklist")).toBe(false);
+    expect(reminderJobs({ ...planner, journeys: [trip()], settings: { ...planner.settings, checklistNudge: false } }, now,["phone"]).some(j => j.type === "checklist")).toBe(false);
+    expect(reminderJobs({ ...planner, journeys: [trip({ status: "needs_booking" })] }, now,["phone"]).some(j => j.type === "checklist")).toBe(false);
   });
 });

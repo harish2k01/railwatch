@@ -18,7 +18,7 @@ describe("RailWatch app backups", () => {
     expect(j).toMatchObject({ oneWay: true, checked: ["ID proof"], checkSkipped: ["Phone charger"], checkExtra: ["Blanket"], currentStatus: "RAC · 1 of 3 cancelled" });
     expect(j.statusLog?.[0].detail).toBe("WL 12 → RAC 3");
     expect(planner.checklists).toEqual(checklists);
-    expect(planner.settings).toMatchObject({ pnrNudges: true, bookingCountdown: false, checklistNudge: true, whatsappNumber: "" });
+    expect(planner.settings).toMatchObject({ pnrNudges: true, bookingCountdown: false, checklistNudge: true });
   });
   it("fill the nulls the app leaves out of routines", () => {
     const r = migratePlanner(backup).rules[0];

@@ -1,4 +1,4 @@
-import { assertCronSecret } from "@/lib/auth";
+import { assertCronSecret } from "@/lib/worker-secret";
 import { noStoreHeaders,routeError } from "@/lib/http";
 import { reminderHealth,reminderMetrics } from "@/lib/reminder-operations";
 

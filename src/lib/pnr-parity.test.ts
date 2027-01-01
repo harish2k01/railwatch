@@ -55,7 +55,7 @@ describe("PNR nudges and the Tatkal backup", () => {
     const morning = trip({ departure: "06:15" });
     expect(pnrNudgeTimes(morning, "2027-01-09").map(d => d.toISOString())).toEqual(["2027-01-09T03:30:00.000Z"]);
     expect(pnrNudgeTimes({ ...morning, departureConfirmed: false }, "2027-01-10")).toHaveLength(1); // the time is only a guess
-    const late = reminderJobs({ ...EMPTY_PLANNER, journeys: [trip({ departure: "09:20" })] }, new Date("2027-01-10T04:00:00Z"), undefined, ["phone"]);
+    const late = reminderJobs({ ...EMPTY_PLANNER, journeys: [trip({ departure: "09:20" })] }, new Date("2027-01-10T04:00:00Z"),["phone"]);
     expect(late.filter(j => j.type === "pnr")).toEqual([]);
   });
   it("doesn't nudge for confirmed, unbooked or PNR-less trips", () => {
@@ -82,15 +82,15 @@ describe("reminder jobs", () => {
   const now = new Date("2027-01-08T00:00:00.000Z");
   const planner = { ...EMPTY_PLANNER, journeys: [trip()], settings: { ...EMPTY_PLANNER.settings, checklistNudge: false } };
   it("plan PNR, chart and Tatkal reminders by push, not email", () => {
-    const jobs = reminderJobs({ ...planner, settings: { ...planner.settings, emailEnabled: true } }, now, "a@example.invalid", ["phone"]);
+    const jobs = reminderJobs(planner, now, ["phone"]);
     expect(jobs.map(j => j.type).sort()).toEqual(["chart", "pnr", "pnr", "pnr", "tatkal"]);
     expect(jobs.every(j => j.kind === "PUSH")).toBe(true);
     expect(jobs.find(j => j.type === "tatkal")?.message).toContain("10:00 IST");
   });
   it("stop when PNR nudges are turned off (the chart check stays)", () => {
-    expect(reminderJobs({ ...planner, settings: { ...planner.settings, pnrNudges: false } }, now, undefined, ["phone"]).map(j => j.type)).toEqual(["chart"]);
+    expect(reminderJobs({ ...planner, settings: { ...planner.settings, pnrNudges: false } }, now,["phone"]).map(j => j.type)).toEqual(["chart"]);
   });
   it("keep stable identities across planning runs", () => {
-    expect(reminderJobs(planner, now, undefined, ["phone"]).map(j => j.key)).toEqual(reminderJobs(planner, new Date(now.getTime() + 60_000), undefined, ["phone"]).map(j => j.key));
+    expect(reminderJobs(planner, now,["phone"]).map(j => j.key)).toEqual(reminderJobs(planner, new Date(now.getTime() + 60_000),["phone"]).map(j => j.key));
   });
 });

@@ -6,22 +6,21 @@ import { useEffect, useState } from "react";
 import { offlineCount, offlineEnabled, offlineSupported, setOfflineEnabled } from "@/lib/offline-tickets";
 import type { Planner } from "@/lib/travel-planner";
 import { PwaInstall } from "../pwa-install";
-import { EmailTickets } from "./email-tickets";
 import s from "./settings-hub.module.css";
 
 /**
  * Settings, one place per topic (no section sends you to another to edit):
- *  Account (profile, email, password) · Reminders (where: this device, email, Telegram; when: schedules, quiet hours)
- *  · Trips (days off) · Connections (calendar sync, live feed, email tickets) · Devices & data (offline, backup, install).
+ *  Reminders (where: this device, Telegram; when: schedules, quiet hours)
+ *  · Trips (days off) · Connections (calendar sync, live feed) · Devices & data (offline, backup, install).
  * Old #settings-<id> links map onto the new sections.
  */
 
-const ALIASES: Record<string, string> = { profile: "reminders", security: "reminders", account: "reminders", preferences: "reminders", offline: "devices", data: "devices", "email-tickets": "connections" };
+const ALIASES: Record<string, string> = { profile: "reminders", security: "reminders", account: "reminders", preferences: "reminders", offline: "devices", data: "devices" };
 const sectionFor = (hash: string) => { const id = hash.replace(/^#?settings-/, ""); const key = ALIASES[id] ?? id; return SECTIONS.some(x => x.id === key) ? key : undefined; };
 
 /** Settings (plan 2.8, canvas Settings.dc.html). */
-export function SettingsHub({ personal, admin, planner, backup, restore, exportCalendar, syncOffline }: {
-  personal: (section: string) => React.ReactNode; admin: boolean; planner: Planner; saving: boolean; saveSettings: (next: Planner["settings"]) => void;
+export function SettingsHub({ personal, planner, backup, restore, exportCalendar, syncOffline }: {
+  personal: (section: string) => React.ReactNode; planner: Planner; saving: boolean; saveSettings: (next: Planner["settings"]) => void;
   backup: () => void; restore: (file: File) => void; exportCalendar: () => void; syncOffline: () => Promise<number>;
 }) {
   const [section, setSection] = useState<string>("reminders");
@@ -37,7 +36,7 @@ export function SettingsHub({ personal, admin, planner, backup, restore, exportC
       <nav aria-label="Settings sections" className={s.nav}>
         <span className={s.navGroup}>You</span>
         {SECTIONS.map(x => <button key={x.id} type="button" className={s.navItem} aria-current={section === x.id ? "page" : undefined} onClick={() => nav(x.id)}><span>{x.label}</span><small aria-hidden="true">{x.hint}</small></button>)}
-        {admin && <><span className={s.navGroup}>App</span>
+        {<><span className={s.navGroup}>App</span>
           {ADMIN_SECTIONS.map(x => <Link key={x.id} className={s.navItem} href={x.href}><span>{x.label}</span><small aria-hidden="true">{x.hint}</small></Link>)}</>}
       </nav>
       <div className={s.content}>
@@ -47,7 +46,6 @@ export function SettingsHub({ personal, admin, planner, backup, restore, exportC
           {section === "reminders" && <>
             <h3 className={s.subhead}>Where</h3>
             <DeliveryStatus planner={planner} />
-            {personal("email")}
             {personal("channels")}
             <h3 className={s.subhead}>When</h3>
             <span className={s.muted}>Normal booking opens {planner.settings.bookingWindowDays} days before travel (change it under Booking rules). Times are IST. Waitlisted and RAC tickets get a chart check shortly after the chart is usually prepared.</span>
@@ -58,7 +56,6 @@ export function SettingsHub({ personal, admin, planner, backup, restore, exportC
             {personal("calendar")}
             <div className={s.card}><CalendarFeed />
               <div className={s.toggleRow}><span><strong>Export Calendar</strong><span className={s.muted}>A one-off .ics file of your journeys and booking dates</span></span><button type="button" className={s.btn} onClick={exportCalendar}>Export</button></div></div>
-            <EmailTickets />
           </>}
           {section === "devices" && <>
             {personal("retention")}
@@ -94,14 +91,13 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "short
 
 /** Shows whether reminders are actually reaching the user, per channel. */
 function DeliveryStatus({ planner, go }: { planner: Planner; go?: () => void }) {
-  const [data, setData] = useState<{ deliveries?: Record<string, Delivery>; emailVerified?: boolean; telegram?: { enabled: boolean } | null }>();
+  const [data, setData] = useState<{ deliveries?: Record<string, Delivery>; telegram?: { enabled: boolean } | null }>();
   useEffect(() => { let live = true; void fetch("/api/railwatch/connections", { credentials: "same-origin" }).then(r => r.ok ? r.json() : undefined).then(j => { if (live && j) setData(j.data ?? j); }).catch(() => undefined); return () => { live = false; }; }, []);
   if (!data?.deliveries) return null;
   const st = planner.settings, d = data.deliveries;
   const channels = [
     { id: "PUSH", label: "This device", on: Boolean(d.PUSH?.lastSent || d.PUSH?.next || d.PUSH?.failing) },
     { id: "TELEGRAM", label: "Telegram", on: Boolean(data.telegram?.enabled && st.telegramEnabled) },
-    { id: "EMAIL", label: "Email", on: Boolean(st.emailEnabled && data.emailVerified) },
   ].filter(c => c.on);
   return <div className={s.card} aria-label="Reminder delivery">
     {!channels.length ? <div className={s.toggleRow} data-warn><span><strong>No reminder channel is on</strong><span className={s.muted}>You won’t be reminded when booking opens. Turn one on below.</span></span>{go && <button type="button" className={s.btn} onClick={go}>Set up</button>}</div>

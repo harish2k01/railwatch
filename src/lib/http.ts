@@ -94,6 +94,7 @@ export function routeError(error: unknown, request?: Request) {
     requestId,
     path: request ? new URL(request.url).pathname : undefined,
     errorType: error instanceof Error ? error.name : "UnknownError",
+    errorCode: typeof error === "object" && error !== null && "code" in error ? String(error.code) : undefined,
     stack:error instanceof Error?error.stack?.split("\n").filter(line=>line.trim().startsWith("at ")).join("\n"):undefined,
   });
   return Response.json(
