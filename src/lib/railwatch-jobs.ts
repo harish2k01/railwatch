@@ -33,6 +33,24 @@ export function countdownAt(planner:Planner,j:Journey){
   if(own?.mode==="off")return undefined;
   return new Date(bookingInstant(j).getTime()-15*60000);
 }
+/** "opens in 15 minutes, at 8:00 AM IST", or that it is open when the reminder goes out late. */
+export function countdownText(j:Journey,now:Date){
+  const left=Math.ceil((bookingInstant(j).getTime()-now.getTime())/60000),what=j.bookingType==="tatkal"?"Tatkal booking":"Booking",trip=`for ${j.from} to ${j.to} on ${formatDay(j.date,{day:"numeric",month:"long"})}`;
+  if(left<=0)return `${what} is open now ${trip}. Book on IRCTC.`;
+  const minutes=Math.min(left,15);
+  return `${what} opens in ${minutes} ${minutes===1?"minute":"minutes"}, at ${bookingTimeLabel(j)}, ${trip}. Log in to IRCTC now.`;
+}
+/** Reminders tied to a minute are sent even in quiet hours; waiting for the morning would make them useless. */
+export const ignoresQuietHours=(type:ReminderType)=>type==="countdown"||type==="tatkal";
+/** When a push stops being worth showing: a phone switched on after this gets nothing instead of a stale reminder. */
+export function usefulUntil(type:ReminderType,j:Journey,now:Date){
+  const at=now.getTime(),hour=3600000;
+  const leaves=j.departureConfirmed?new Date(`${j.date}T${j.departure}:00+05:30`).getTime():new Date(`${j.date}T23:59:00+05:30`).getTime();
+  // The countdown says how many minutes are left, so it is only true until booking opens.
+  if(type==="countdown"){const opens=bookingInstant(j).getTime();return new Date(opens>at?opens:at+hour);}
+  if(type==="tatkal")return new Date(at+hour);
+  return new Date(Math.min(at+12*hour,leaves));
+}
 export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,deviceIds:string[]=[]){
   const result:{key:string;kind:string;dueAt:Date;journeyId:string;message:string;deviceId?:string;type:ReminderType}[]=[];
   const channels=[...deviceIds.map(id=>"PUSH:"+id),...(planner.settings.emailEnabled&&emailRecipient?["EMAIL"]:[]),...(planner.settings.telegramEnabled?["TELEGRAM"]:[])];
@@ -47,7 +65,8 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
       const status=effectiveTicketStatus(j),trip=`${j.from} to ${j.to} on ${formatDay(j.date)}`;
       const extra:[ReminderType,Date,string][]=[...pnrNudgeTimes(j,todayIST(now)).map(at=>["pnr",at,`Your ${status} ticket from ${trip} isn't confirmed yet. Check your PNR status.`] as [ReminderType,Date,string]),
         ...[tatkalBackupAt(j)].filter((at):at is Date=>Boolean(at)).map(at=>["tatkal",at,`Tatkal for your train opens at ${new Date(at.getTime()+15*60000).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Kolkata"})} IST. Your ${status} ticket from ${trip} isn't confirmed: book Tatkal as a backup.`] as [ReminderType,Date,string])];
-      for(const [type,dueAt,message] of extra){if(dueAt.getTime()<=now.getTime()-3600000)continue;
+      const left=j.departureConfirmed&&new Date(`${j.date}T${j.departure}:00+05:30`)<=now;
+      for(const [type,dueAt,message] of extra){if(left||dueAt.getTime()<=now.getTime()-3600000)continue;
         for(const channel of channels.filter(c=>c!=="EMAIL")){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
           const identity=JSON.stringify([`${j.id}:${type}`,j.pnr,j.date,dueAt.toISOString(),kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?planner.settings.telegramProviderId:""]);
           result.push({type,key:createHash("sha256").update(identity).digest("hex"),kind,dueAt,journeyId:j.id,message,deviceId});}}
@@ -62,7 +81,7 @@ export function reminderJobs(planner:Planner,now:Date,emailRecipient?:string,dev
     const opensAt=countdownAt(planner,j);
     if(opensAt&&opensAt.getTime()>now.getTime()-3600000)for(const channel of channels.filter(c=>c!=="EMAIL")){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
       const identity=JSON.stringify([`${j.id}:countdown`,bookingInstant(j).toISOString(),kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?[planner.settings.telegramProviderId,planner.settings.telegramChatId]:""]);
-      result.push({type:"countdown",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:opensAt,journeyId:j.id,message:`${j.bookingType==="tatkal"?"Tatkal booking":"Booking"} opens in 15 minutes, at ${bookingTimeLabel(j)}, for ${j.from} to ${j.to} on ${formatDay(j.date,{day:"numeric",month:"long"})}. Log in to IRCTC now.`,deviceId});}
+      result.push({type:"countdown",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:opensAt,journeyId:j.id,message:countdownText(j,now),deviceId});}
     // Retain a bounded recovery window; older schedules never auto-send externally.
     for(const time of scheduledReminders(planner,j,now)){const dueAt=new Date(time);if(dueAt.getTime()<now.getTime()-30*86400000)continue;
       const message=j.status==="cancellation_needed"?`Cancel your ticket from ${j.from} to ${j.to} for ${formatDay(j.date,{day:"numeric",month:"long",year:"numeric"})} through IRCTC, then confirm cancellation in RailWatch.`:`Book your train from ${j.from} to ${j.to} for ${formatDay(j.date,{day:"numeric",month:"long",year:"numeric"})}. Booking opens ${formatDay(bookingDay(j))} at ${bookingTimeLabel(j)}.`;
@@ -99,12 +118,12 @@ export async function processRailWatch(now=new Date()){
       if(!actual){await prisma.railJob.updateMany({where:{id:job.id,lease},data:{state:"CANCELLED",lease:null,leaseUntil:null}});continue;}
       if(!job.retryRequestedAt&&!job.deferredUntil&&actual.dueAt.getTime()<now.getTime()-86400000){await prisma.railJob.updateMany({where:{id:job.id,lease},data:{state:"MISSED",lease:null,leaseUntil:null}});continue;}
       const pause=await prisma.railReminderPause.findUnique({where:{userId_journeyId:{userId:job.userId,journeyId:actual.journeyId}}});
-      const quiet=quietHoursResume(planner!.settings.quietHours,now);
+      const quiet=ignoresQuietHours(actual.type)?null:quietHoursResume(planner!.settings.quietHours,now);
       const resume=Math.max(pause?.until.getTime()??0,quiet?.getTime()??0);
       if(resume>now.getTime()){await prisma.railJob.updateMany({where:{id:job.id,lease},data:{state:"PENDING",attempts:{decrement:1},dueAt:new Date(resume),deferredUntil:new Date(resume),lease:null,leaseUntil:null,lastError:null}});logger.info("reminder.deferred",{jobId:job.id,kind:job.kind,reason:pause&&pause.until>now?"snooze":"quiet_hours"});continue;}
       if(job.kind==="EMAIL"&&!(await getDeliveryConfiguration()).smtpUrl){await prisma.railJob.updateMany({where:{id:job.id,lease},data:{state:"PENDING",attempts:{decrement:1},dueAt:new Date(now.getTime()+300000),lastError:"Email setup is incomplete.",lease:null,leaseUntil:null}});continue;}
       const journey=planner!.journeys.find(j=>j.id===actual.journeyId)!;
-      if(job.kind==="PUSH")await sendBrowserPush(job.userId,actual.deviceId!,actual.message,"railwatch-journey-"+actual.journeyId,journey.status==="needs_booking"?"booking":"none");
+      if(job.kind==="PUSH")await sendBrowserPush(job.userId,actual.deviceId!,actual.message,"railwatch-journey-"+actual.journeyId,journey.status==="needs_booking"?"booking":"none",usefulUntil(actual.type,journey,now));
       if(job.kind==="EMAIL"){const result=await sendBookingEmail(workspace!.user.email,journey);if(!result.sent)throw new Error("Email setup is incomplete.");}
       const providerId=job.kind==="TELEGRAM"?await sendTelegram(planner!.settings.telegramChatId,actual.type==="booking"||actual.type==="cancellation"?telegramBookingMessage(journey):`🚆 RailWatch · ${REMINDER_TITLES[actual.type]}\n\n${actual.message}`,planner!.settings.telegramProviderId,`${process.env.APP_URL??"http://localhost:3000"}${journeyLink(journey.id)}`):undefined;
       await prisma.railJob.updateMany({where:{id:job.id,lease},data:{state:"SENT",sentAt:now,providerId,lastError:null,deferredUntil:null,lease:null,leaseUntil:null}});sent++;logger.info("reminder.delivered",{jobId:job.id,kind:job.kind});

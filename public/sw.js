@@ -24,13 +24,14 @@ function journeyDestination(value) {
   } catch { return "/journeys"; }
 }
 
-// Display one notification per journey; URLs are constrained to the current origin.
+// Display one notification per journey; a newer one replaces it and alerts again.
+// Notification URLs are constrained to the current origin.
 self.addEventListener("push", event => {
   let payload;
   try { payload = event.data.json(); } catch { return; }
   event.waitUntil(self.registration.showNotification(payload.title || "RailWatch", {
     body: payload.body, tag: payload.tag || "railwatch", icon: "/icons/app-192.png",
-    data: { url: journeyDestination(payload.url), journeyId: journeyId(payload.url) }, renotify: false,
+    data: { url: journeyDestination(payload.url), journeyId: journeyId(payload.url) }, renotify: true,
     // Plan 3.7: booking reminders can be acted on without opening the app.
     actions: payload.actions === "booking" ? [{ action: "booked", title: "Mark booked" }, { action: "snooze", title: "Snooze 1 hour" }] : [],
   }));

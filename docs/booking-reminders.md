@@ -14,7 +14,7 @@ Desktop journey clicks open editing directly. Mobile clicks retain a summary bef
 
 ## Booking countdown
 
-Settings → Reminder schedules → **Booking countdown** (on by default) sends a reminder 15 minutes before each booking window opens (07:45 IST for normal booking, 09:45 or 10:45 for Tatkal) by push and Telegram, so you can log in to IRCTC in time. It comes in addition to your own schedule, follows quiet hours and snoozes, and isn’t sent for trips whose reminders are turned off. In the last hour before a window opens, Today shows a live countdown with a link to Booking day.
+Settings → Reminder schedules → **Booking countdown** (on by default) sends a reminder 15 minutes before each booking window opens (07:45 IST for normal booking, 09:45 or 10:45 for Tatkal) by push and Telegram, so you can log in to IRCTC in time. If it goes out late, it says how many minutes are left, or that booking is open. It comes in addition to your own schedule, follows snoozes but not quiet hours, and isn’t sent for trips whose reminders are turned off. In the last hour before a window opens, Today shows a live countdown with a link to Booking day.
 
 ## After booking: waitlisted and RAC tickets
 
