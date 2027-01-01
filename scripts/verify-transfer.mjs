@@ -28,28 +28,28 @@ try{
 
   for(const width of [1280,390]){
     await page.setViewportSize({width,height:width===390?844:900});
-    await page.goto(url+'/');await expect(page.getByText('Second ticket still to cancel').first()).toBeVisible();await wide();await shot(`today-${width}`);
-    await page.goto(url+'/journeys?journey=two');
-    const other=page.getByRole('region',{name:/Other Ticket/});await expect(other).toContainText('PNR 1234567891');await expect(other).toContainText('Still to cancel');
+    await page.goto(url+'/');await expect(page.getByRole('region',{name:'Do next'}).getByText('Cancel WL 12')).toBeVisible();await wide();await shot(`today-${width}`);
+    await page.goto(url+'/trips?journey=two');
+    const other=page.getByRole('region',{name:'Backup ticket'});await expect(other).toContainText('PNR 1234567891');await expect(other).toContainText('still to cancel');
     const pack=page.getByRole('region',{name:'Before you go'});await expect(pack).toContainText('Every Trip');await pack.scrollIntoViewIfNeeded();await wide();await shot(`trip-${width}`);
   }
   await page.setViewportSize({width:1280,height:900});
-  const pack=page.getByRole('region',{name:'Before you go'}),options=pack.getByRole('button',{name:'Checklist options'});
+  const pack=page.getByRole('region',{name:'Before you go'});
   // Skip it for this trip, and bring it back.
-  await options.click();await page.getByRole('menuitem',{name:'Skip for this trip'}).click();await expect(pack).toContainText('Skipped for this trip');
+  await pack.getByRole('button',{name:'Skip for this trip'}).click();await expect(pack).toContainText('Skipped. You won’t be reminded');
   await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='two').checkOff).toBe(true);
-  await options.click();await page.getByRole('menuitem',{name:'Use a checklist'}).click();await expect(pack).toContainText('Every Trip');
+  await pack.getByRole('button',{name:'Use a checklist'}).click();await expect(pack).toContainText('Every Trip');
   await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='two').checkOff??null).toBe(null);
   // Make a list for this route from the trip itself.
-  await options.click();await page.getByRole('menuitem',{name:'Edit my lists'}).click();
-  const lists=page.getByRole('dialog',{name:'My Checklists'});await lists.getByRole('button',{name:'Add a List For This Route'}).click();
+  await pack.getByRole('button',{name:'Edit lists'}).click();
+  const lists=page.getByRole('dialog',{name:'My checklists'});await lists.getByRole('button',{name:'Add a List For This Route'}).click();
   await lists.getByLabel('Items, one per line').last().fill('House keys\nLunch box');await shot('lists');await lists.getByRole('button',{name:'Save Checklists'}).click();
   await expect(page.getByRole('region',{name:'Before you go'})).toContainText('House keys');
   await page.getByRole('region',{name:'Before you go'}).getByRole('button',{name:'Leave out MDU → MS for this trip'}).click();
   await expect(page.getByRole('region',{name:'Before you go'})).not.toContainText('House keys');
   await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='two').checkListsSkipped?.length).toBe(1);
   // The second ticket, once cancelled, stops asking.
-  await page.getByRole('button',{name:'I’ve Cancelled It'}).click();await expect(page.getByRole('region',{name:/Other Ticket/})).toContainText('Cancelled');
+  await page.getByRole('button',{name:'Cancelled it'}).click();await expect(page.getByRole('region',{name:'Backup ticket'})).toContainText('cancelled');
   await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='two').otherTickets[0].status).toBe('cancelled');
 
   // IRCTC changes its opening time: every booking date follows.
@@ -57,7 +57,7 @@ try{
   await page.getByLabel('Opens at (IST)',{exact:true}).fill('09:00');await page.getByLabel('Non-AC opens at (IST)').fill('11:30');await shot('rules');
   await page.getByRole('button',{name:'Save booking rules'}).click();await expect(page.getByText(/saved\.$/).first()).toBeVisible();
   assert.equal((await load()).planner.journeys.find(j=>j.id==='later').bookingRules.opensAt,'09:00');
-  await page.goto(url+'/journeys');await page.getByRole('button',{name:'New journey',exact:true}).click();await page.getByLabel('Travel date').fill(ahead(100));await expect(page.getByRole('dialog')).toContainText('9:00 AM IST');await expect(page.getByRole('dialog')).toContainText(/Normal|Tatkal/);
+  await page.goto(url+'/trips');await page.getByRole('button',{name:'New trip',exact:true}).first().click();await page.getByLabel('Travel date').fill(ahead(100));await expect(page.getByRole('dialog')).toContainText('9:00 AM IST');await expect(page.getByRole('dialog')).toContainText(/Normal|Tatkal/);
 
   // Export, lose everything, restore.
   const before=(await load()).planner;
@@ -72,7 +72,7 @@ try{
   await writeFile('build/railwatch-qa/not-ours.json','{"hello":1}');await choose.setInputFiles('build/railwatch-qa/not-ours.json');await expect(page.getByText(/isn’t a RailWatch file/).first()).toBeVisible();
   for(const width of [390,1280]){
     await page.setViewportSize({width,height:width===390?844:900});await page.goto(url+'/');await page.goto(url+'/settings#settings-devices');await page.locator('input[type=file][accept*=json]').first().setInputFiles(path);
-    const dialog=page.getByRole('dialog',{name:'Restore From This File?'});await expect(dialog.getByRole('row',{name:/^Trips/})).toContainText('12');await wide();await shot(`restore-${width}`);
+    const dialog=page.getByRole('dialog',{name:'Restore from this file?'});await expect(dialog.getByRole('row',{name:/^Trips/})).toContainText('12');await wide();await shot(`restore-${width}`);
     if(width===390){await dialog.getByRole('button',{name:'Cancel'}).click();assert.deepEqual((await load()).planner.journeys.map(j=>j.id),['mine']);continue;}
     const first=page.waitForEvent('download');await dialog.getByRole('button',{name:'Export What’s Here First'}).click();await first;
     await dialog.getByRole('button',{name:'Replace',exact:true}).click();await expect(dialog).toHaveCount(0);

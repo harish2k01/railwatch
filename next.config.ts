@@ -14,10 +14,16 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   compress: true,
-  // Old paths from before the plan 2.1 navigation keep working.
+  // Old addresses keep working. A trip's own link keeps its query.
   async redirects() {
     return [
-      { source: "/holidays", destination: "/time-off", permanent: true },
+      { source: "/journeys", destination: "/trips", permanent: true },
+      { source: "/calendar", destination: "/trips?view=calendar", permanent: true },
+      { source: "/spend", destination: "/trips?view=past", permanent: true },
+      { source: "/routines", destination: "/plan", permanent: true },
+      { source: "/time-off", destination: "/plan", permanent: true },
+      { source: "/holidays", destination: "/plan", permanent: true },
+      { source: "/notifications", destination: "/", permanent: true },
       { source: "/admin", destination: "/settings/workspace", permanent: true },
       { source: "/admin/users", destination: "/settings/workspace/members", permanent: true },
       { source: "/admin/integrations", destination: "/settings/workspace/integrations", permanent: true },

@@ -1,6 +1,6 @@
 # RailWatch
 
-A self-hosted train travel planner with recurring journeys (routines), booking reminders, a Today page, a journeys timeline and board, a calendar with month, week and agenda views, company holidays and personal leave, and private PDF ticket storage with local image/QR extraction.
+A self-hosted train travel planner: regular trips planned ahead, reminders when IRCTC booking opens, a Today page with what to do next, a calendar, holidays and long weekends, and private ticket PDFs.
 
 ## One person, no sign-in
 
@@ -39,7 +39,7 @@ Linked routines appear together, with a separate recurrence, next scheduled date
 
 [Booking and cancellation reminders](docs/booking-reminders.md) explains normal/Tatkal dates, custom reminder schedules, cancellation follow-ups, and device notifications.
 
-Navigation is Today (`/`), Journeys (`/journeys`), Calendar (`/calendar`), Time off (`/time-off`) and Settings (`/settings`); Routines (`/routines`) and Tickets (`/tickets`) are secondary links. On phones the tab bar is Today, Journeys, Calendar and More. `/settings` holds reminders, trips and days off, connections and data; `/settings/workspace` holds booking rules, `/integrations` and `/health`. Old `/holidays` and `/admin/*` links redirect permanently. Opening a journey shows a read-only detail panel first (stages, ticket, details, reminders and notes); Edit is in its More journey actions menu, and `?journey=<id>` deep links open the same panel. Reminders arrive through enabled delivery channels without a separate notification inbox. Journey reminder controls offer snooze/resume; optional quiet hours are configured under Preferences. See [notification controls](docs/notification-controls.md).
+The main pages are Today (`/`), Trips (`/trips`, with a list, a calendar and past trips), Plan (`/plan`: regular trips, holidays and leave, long weekends) and Tickets (`/tickets`). On phones they sit in a bar at the bottom. A trip has its own page at `/trips?journey=<id>`. `/settings` holds reminders, days off, connections and data; `/settings/workspace` holds the booking rules. Older addresses such as `/journeys` and `/calendar` redirect. Each trip can pause its reminders, and quiet hours are in Settings. See [notification controls](docs/notification-controls.md).
 
 Set `APP_URL` to the base URL at runtime so reminder links and Google OAuth use the deployed hostname. Existing RailWatch installations can apply the checked-in Prisma migrations; a fresh installation starts with an empty database.
 

@@ -17,11 +17,11 @@ self.addEventListener("fetch", event => {
 // Restricts notification clicks to this application's journey route.
 function journeyDestination(value) {
   try {
-    const url = new URL(value || "/journeys", self.location.origin);
-    if (url.origin !== self.location.origin || url.pathname !== "/journeys") return "/journeys";
+    const url = new URL(value || "/trips", self.location.origin);
+    if (url.origin !== self.location.origin || !["/trips", "/journeys"].includes(url.pathname)) return "/trips";
     const id = url.searchParams.get("journey");
-    return id && id.length <= 128 ? "/journeys?journey=" + encodeURIComponent(id) : "/journeys";
-  } catch { return "/journeys"; }
+    return id && id.length <= 128 ? "/trips?journey=" + encodeURIComponent(id) : "/trips";
+  } catch { return "/trips"; }
 }
 
 // Display one notification per journey; a newer one replaces it and alerts again.

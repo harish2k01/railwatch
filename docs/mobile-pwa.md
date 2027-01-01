@@ -4,13 +4,7 @@ RailWatch exposes a same-origin manifest with standalone display, regular/maskab
 
 ## Phone workspace
 
-At widths up to 768 pixels, RailWatch uses dedicated phone screens (canvas boards TodayMobile, JourneysMobile, JourneyMobile, CalendarMobile, NewJourneyMobile, BookingDayMobile, OfflineTicketMobile, MoreMobile and TabBar) with Today, Journeys, Calendar and More in the bottom tab bar. More shows your name and role (tap it for User settings), then Plan (Time off, Routines, Tickets with the count of booked trips missing a ticket), Settings (Reminders, Channels, Offline tickets, Data and backup, theme), Workspace for admins (Members and booking rules, System health) and Sign out. Today has no top bar; other phone screens keep it.
-
-Today shows the date, a New journey button, the next trip card (station codes and names, travel date, a No ticket attached yet nudge with Attach), a Do next list of items needing attention and upcoming booking openings, and a seven-day strip with dots on trip days. Journeys has search (station, date or PNR), status chips, filters and rows with a date tile, stage bars and a status label (No ticket, Planned, Booked). Tickets opens the original PDF directly; its action menu also opens journey details or downloads the ticket. More contains Calendar, Routines, Holidays & Leave, User Settings, administrator pages when permitted. Installation is at the bottom of More.
-
-Calendar titles the screen with the month, keeps Choose date and New journey in the header, uses a seven-day selector with event dots and a paginated agenda for the selected date (time off shown as tinted rows). Calendar filters control travel, booking openings and time off. Routines retain linked-return, pause, resume and removal actions. Consecutive time off is grouped into expandable ranges with individual removal controls.
-
-Journey details and forms fill the phone screen. Back and close preserve the existing unsaved-change confirmation. User Settings opens grouped sections for profile, preferences, configured connections and security. Theme switching remains in the workspace header. All screens use the same authenticated APIs and account data as desktop; the phone presentation adds no offline private-data storage.
+Up to 768 pixels wide, the same pages switch to phone layouts: a bar at the bottom for Today, Trips, New trip, Plan and Tickets, rows in place of tables, and a trip's checklist straight after its ticket. Tickets open full screen.
 
 ## Install
 
@@ -52,7 +46,7 @@ Platform reference: https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-a
 
 ## Journey links and settings edits
 
-Reminder email buttons, Telegram buttons and device notifications open `/journeys?journey=<id>`; signing in retains this destination. Links always resolve against the signed-in account, including journeys outside the currently loaded list. An unavailable or another account's journey displays a generic error without revealing its details.
+Telegram buttons and device notifications open the trip's page, `/trips?journey=<id>`. A trip that no longer exists returns to Trips with a message.
 
 
 Profile, preferences, security and administrator/provider forms warn before closing, switching sections, following links, browser history navigation or reloading with edits. Successful saves clear only the saved form; failed saves retain its warning and values. Settings inputs and credentials are never written to local storage for this protection.

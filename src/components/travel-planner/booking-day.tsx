@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { bookingDay, bookingInstant, formatDay, type Journey, type TicketAttachment } from "@/lib/travel-planner";
 import { stationLabel } from "@/lib/journey-display";
 import { saveTicketFile, validateTicketFile } from "@/lib/ticket-files";
-import { useStationName } from "./journey-detail";
+import { useStationNames } from "./trip-bits";
 import s from "./planner.module.css";
 import b from "./booking-day.module.css";
 
@@ -28,7 +28,7 @@ export function BookingDay({ journey: j, routine, booked, retryTatkal, skip, fai
   const ticked = checks ?? (JSON.parse(stored) as boolean[]);
   const ITEMS = j.bookingType === "tatkal" ? TATKAL_ITEMS : NORMAL_ITEMS;
   const toggle = (i: number) => { const next = ITEMS.map((_, k) => k === i ? !ticked[k] : Boolean(ticked[k])); setChecks(next); try { localStorage.setItem(key(j.id), JSON.stringify(next)); } catch { /* device only */ } };
-  const left = countdown(opens.getTime() - now), from = useStationName(j.from), to = useStationName(j.to);
+  const left = countdown(opens.getTime() - now), name = useStationNames(), from = name(j.from), to = name(j.to);
   // The Tatkal opening for the same trip: the days and times in Settings.
   const tatkal = { ...j, bookingType: "tatkal" as const, tatkalClass: j.tatkalClass ?? "ac", trainOriginDate: j.trainOriginDate ?? j.date };
   async function markBooked() {

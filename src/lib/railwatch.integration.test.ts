@@ -96,7 +96,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("stored plans",{timeout:process.
     const combined=await readJourneyPages(journeyQuerySchema.parse({view:"list",range:"all",quick:"booking_week",from:addDays(start,67)}));
     expect(combined.pages.all.total).toBe(0);expect(combined.filteredTotals?.board).toBe(0);
     const completed=await readJourneyPages(journeyQuerySchema.parse({view:"completed",range:"all",from:addDays(today,-2),to:addDays(today,-2)}));
-    expect(completed.pages.all.items.map(j=>j.id)).toEqual(["past-completed"]);expect(completed.filteredTotals).toEqual({board:0,completed:1,archive:0});
+    expect(completed.pages.all.items.map(j=>j.id)).toEqual(["past-completed"]);expect(completed.filteredTotals).toEqual({board:0,completed:1,archive:0,past:1});
     const cancel=await readJourneyPages(journeyQuerySchema.parse({view:"list",quick:"cancellation"}));expect(cancel.pages.all.items.map(j=>j.id)).toEqual(["pending-cancellation"]);
     expect(journeyQuerySchema.safeParse({from:today,to:addDays(today,-1)}).success).toBe(false);
   });
