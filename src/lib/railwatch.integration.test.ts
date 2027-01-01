@@ -103,7 +103,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("stored plans",{timeout:process.
   it("indexes 2,000 encrypted journeys, pages accurately and preserves unloaded records during edits",async()=>{
     vi.stubEnv("RAILWATCH_NORMALIZED_STORAGE","true");
     const f=await fixture(),today=todayIST();
-    const journeys:Journey[]=Array.from({length:2000},(_,i)=>({id:`scale-${String(i).padStart(4,"0")}`,from:"MDU",to:"MS",date:addDays(today,90+i%180),departure:"20:00",train:"Express",pnr:"",travelClass:"SL",windowDays:60,originOffset:0,status:i%5===0?"booked":"needs_booking",notes:`needle-${i}`}));
+    const journeys:Journey[]=Array.from({length:2000},(_,i)=>({id:`scale-${String(i).padStart(4,"0")}`,from:"CNB",to:"NDLS",date:addDays(today,90+i%180),departure:"20:00",train:"Express",pnr:"",travelClass:"SL",windowDays:60,originOffset:0,status:i%5===0?"booked":"needs_booking",notes:`needle-${i}`}));
     journeys[1997]={...journeys[1997],status:"completed",date:addDays(today,-20)};journeys[1998]={...journeys[1998],status:"cancelled",date:addDays(today,-20),archivedAt:addDays(today,-10),cancelledAt:addDays(today,-20)};
     const start=Date.now();const saved=await saveWorkspace({...f.planner,journeys,settings:{...f.planner.settings,bookingSchedule:[],cancellationEnabled:false}},f.revision);const indexMs=Date.now()-start;
     const query=journeyQuerySchema.parse({});const began=Date.now();const first=await readJourneyPages(query);const pageMs=Date.now()-began;
@@ -114,7 +114,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("stored plans",{timeout:process.
     await expect(readJourneyPages({...listQuery,column:"all",quick:"cancellation",cursor:list.pages.all.nextCursor!})).rejects.toThrow("Filters changed");
     const expected=saved.planner.journeys.filter(j=>j.status==="needs_booking").sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).slice(0,60).map(j=>j.id);expect(ids).toEqual(expected);
     const search=await readJourneyPages(journeyQuerySchema.parse({q:"needle-1901"}));expect(search.pages.needs_booking.total).toBe(1);expect(search.pages.needs_booking.items[0].id).toBe("scale-1901");
-    const substring=await readJourneyPages(journeyQuerySchema.parse({q:"MDU"}));expect(substring.pages.booked.total).toBe(400);
+    const substring=await readJourneyPages(journeyQuerySchema.parse({q:"CNB"}));expect(substring.pages.booked.total).toBe(400);
     const dashboard=await readPlanningView({view:"dashboard",cursor:""}) as DashboardView;
     expect(dashboard.totals).toMatchObject({booked:400,ready:0,completed:1,upcoming:400,attention:0});expect(dashboard.upcoming).toHaveLength(4);expect(dashboard.bookingSoon).toHaveLength(4);
     const calendarQuery={view:"calendar" as const,from:addDays(today,90),to:addDays(today,131),cursor:""};
@@ -143,7 +143,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("stored plans",{timeout:process.
     const legacy=await prisma.railWorkspace.findUniqueOrThrow({where:{id:WORKSPACE_ID}});expect(legacy.storageVersion).toBe(1);expect(JSON.parse(decryptSecret(legacy.payload)!).journeys).toHaveLength(2000);expect((await loadWorkspace()).planner.settings.theme).toBe("dark");
     process.stdout.write("Account-scale verification "+JSON.stringify({journeys:2000,indexMs,pageMs,responseBytes:bytes,workspaceBytes:Buffer.byteLength(JSON.stringify(saved.planner))})+"\n");
   },60000);
-  it("converts legacy accounts lazily without losing linked PDFs or changing the content revision",async()=>{
+  it("converts legacy accounts lazily without losing linked PDFs or changing the content revision",async()=>{vi.stubEnv("RAILWATCH_NORMALIZED_STORAGE","false");
     const f=await fixture(),date=addDays(todayIST(),90),file={id:randomUUID(),name:"original.pdf",type:"application/pdf" as const,size:5,createdAt:new Date().toISOString()};
     await prisma.railFile.create({data:{id:file.id,name:file.name,type:file.type,size:file.size,payloadBytes:encryptBytes(Buffer.from("%PDF-"))}});
     const saved=await saveWorkspace({...f.planner,journeys:[{id:"legacy-ticket",from:"A",to:"B",date,departure:"20:00",train:"",pnr:"1234567890",travelClass:"",windowDays:60,originOffset:0,status:"booked",notes:"Keep this",attachments:[file]}]},f.revision);
@@ -286,7 +286,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("stored plans",{timeout:process.
     await processRailWatch(now);expect(pushDelivery).toHaveBeenCalledTimes(2);
     expect(await prisma.railJob.count({where:{kind:"PUSH",state:"CANCELLED"}})).toBe(2);
   });
-  it("persists automatic completion and cancellation archival without a browser and keeps refresh revisions stable",async()=>{
+  it("persists automatic completion and cancellation archival without a browser and keeps refresh revisions stable",async()=>{vi.stubEnv("RAILWATCH_NORMALIZED_STORAGE","false");
     const f=await fixture(),today=todayIST();
     const base:Journey={id:"finished",from:"A",to:"B",date:addDays(today,-1),departure:"20:00",train:"",pnr:"1234567890",coach:"B2",seat:"17",travelClass:"SL",windowDays:60,originOffset:0,status:"booked",notes:"Keep this ticket"};
     const cancelled:Journey={...base,id:"cancelled",date:addDays(today,30),status:"cancelled",cancelledAt:addDays(today,-7)};
@@ -296,7 +296,7 @@ describe.skipIf(process.env.RUN_DB_TESTS!=="1")("stored plans",{timeout:process.
     expect(loaded.planner.journeys).toMatchObject([{...base,status:"completed"},{...cancelled,archivedAt:today}]);
     expect((await loadWorkspace()).revision).toBe(loaded.revision);
   });
-  it("deletes expired originals while keeping the trip's history and other files",async()=>{
+  it("deletes expired originals while keeping the trip's history and other files",async()=>{vi.stubEnv("RAILWATCH_NORMALIZED_STORAGE","false");
     const a=await fixture(),today=todayIST();
     const attachment={id:randomUUID(),name:"ticket.pdf",type:"application/pdf" as const,size:5,createdAt:new Date().toISOString()};
     const otherId=randomUUID();

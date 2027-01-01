@@ -7,7 +7,7 @@ import { isAcClass } from "@/lib/pnr-status";
 import u from "./ui.module.css";
 
 let names: Map<string, string> | undefined;
-/** "MADURAI JN" → "Madurai Jn". */
+/** "KANPUR CENTRAL" → "Kanpur Central". */
 const readable = (name: string) => name.toLowerCase().replace(/(^|[\s(.\-])[a-z]/g, c => c.toUpperCase());
 /** Turns a saved station into its name once the directory has loaded, and its code or text until then. */
 export function useStationNames() {

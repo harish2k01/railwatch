@@ -4,7 +4,7 @@ import {decryptSecret,encryptSecret} from "./crypto";
 import {migratePlanner,type Planner,type Journey} from "./travel-planner";
 
 /** Enables conversion only after every backend replica supports normalized storage. */
-export function normalizedStorageEnabled(){return process.env.RAILWATCH_NORMALIZED_STORAGE==="true";}
+export function normalizedStorageEnabled(){return process.env.RAILWATCH_NORMALIZED_STORAGE!=="false";}
 /** Encodes metadata alone for normalized storage and preserves the legacy format otherwise. */
 export function workspacePayload(planner:Planner,storageVersion:number){return encryptSecret(JSON.stringify(storageVersion===2?{...planner,journeys:[]}:planner));}
 /** Reads either storage format, selecting only requested journey rows for narrow operations. */

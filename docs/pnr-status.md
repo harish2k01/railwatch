@@ -14,9 +14,11 @@ When every passenger shows CAN, CANCELLED or CANCELED, RailWatch offers **Mark c
 
 The backend calls the enquiry's own endpoints on `indianrail.gov.in` (CAPTCHA picture, then the answer with the PNR) with a plain `RailWatch` user agent; it doesn't pretend to be a browser. If the site stops answering those requests, the check fails with a message and the **Check on Indian Railways** link remains. This is an unofficial integration and may stop working at any time.
 
-The API accepts an owned journey ID, never an arbitrary PNR. Requests need a signed-in, same-origin call and are rate-limited (30 an hour per account, 6 pictures a minute per journey). The site session for a check lives in backend memory for three minutes, bound to the account, journey and PNR. Network calls run outside database transactions, and saves recheck the journey and revision. No PNR or response body is logged. Backend outbound HTTPS must reach `indianrail.gov.in`; the browser never calls it.
+The API accepts a saved trip, never an arbitrary PNR. Requests must come from RailWatch's own page and are rate-limited (30 an hour, 6 pictures a minute for each trip). The site session for a check lives in backend memory for three minutes, tied to that trip and PNR. Network calls run outside database transactions, and saves recheck the journey and revision. No PNR or response body is logged. Backend outbound HTTPS must reach `indianrail.gov.in`; the browser never calls it.
 
-Snapshots stay inside the account's encrypted journey payload.
+Results are stored encrypted with the trip.
+
+Indian Railways' own terms apply to its enquiry page. RailWatch is not connected with Indian Railways.
 
 ## History and partly cancelled tickets
 
@@ -30,9 +32,9 @@ A booked journey whose status is RAC or waitlisted, with a confirmed departure t
 
 ## Waitlisted and RAC reminders
 
-Settings → Reminder schedules → **Waitlisted and RAC trips** (on by default) adds two kinds of reminder for booked trips that are still waitlisted or RAC:
+**Settings → PNR and Tatkal backup** (on by default) adds two kinds of reminder for booked trips that are still waitlisted or RAC:
 
 - **PNR check:** 09:00 IST on each of the five days before travel and on the travel day, unless the train has left by then.
-- **Tatkal backup:** 15 minutes before Tatkal opens for the same train (at the day and times in Settings → Booking rules), for normal-quota tickets.
+- **Tatkal backup:** 15 minutes before Tatkal opens for the same train (at the day and times in Settings → IRCTC booking rules), for normal-quota tickets.
 
 They go to push devices and Telegram, follow snoozes, and stop as soon as a check shows the ticket confirmed. RailWatch only reminds; it never checks a PNR by itself. The PNR check also follows quiet hours; the Tatkal backup does not.

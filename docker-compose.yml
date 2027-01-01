@@ -1,32 +1,41 @@
+# RailWatch with its own PostgreSQL. Put the values from README.md in a .env file next to this file first.
+x-image: &image
+  image: ${RAILWATCH_IMAGE:-ghcr.io/harish2k01/railwatch:latest}
+
+x-backend: &backend
+  <<: *image
+  environment: &backend-environment
+    RAILWATCH_SERVICE: backend
+    DATABASE_URL: postgresql://railwatch:${POSTGRES_PASSWORD}@postgres:5432/railwatch?schema=public
+    APP_URL: ${APP_URL:-http://localhost:3000}
+    APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Set APP_ENCRYPTION_KEY in .env}
+    RATE_LIMIT_SALT: ${RATE_LIMIT_SALT:?Set RATE_LIMIT_SALT in .env}
+    CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET in .env}
+
 services:
   postgres:
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: railwatch
-      POSTGRES_PASSWORD: change-me
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: railwatch
-    ports: ["127.0.0.1:5432:5432"]
     volumes: [postgres-data:/var/lib/postgresql]
+    restart: unless-stopped
     healthcheck:
       test: [CMD-SHELL, pg_isready -U railwatch -d railwatch]
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # Prepares the database, then stops.
   migrate:
-    build: .
+    <<: *backend
     command: [npm, run, prisma:migrate:deploy]
-    environment: &backend-environment
-      DATABASE_URL: postgresql://railwatch:change-me@postgres:5432/railwatch?schema=public
-      APP_URL: http://localhost:3000
-      APP_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-      RATE_LIMIT_SALT: local-development-salt
-      CRON_SECRET: local-development-worker-secret
-      RAILWATCH_SERVICE: backend
     depends_on:
       postgres: {condition: service_healthy}
+
   backend:
-    build: .
-    environment: *backend-environment
+    <<: *backend
     depends_on:
       migrate: {condition: service_completed_successfully}
     restart: unless-stopped
@@ -35,15 +44,18 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
   frontend:
-    build: .
+    <<: *image
     environment:
       RAILWATCH_SERVICE: frontend
       BACKEND_URL: http://backend:3001
-      APP_URL: http://localhost:3000
-    ports: ["3000:3000"]
+      APP_URL: ${APP_URL:-http://localhost:3000}
+    # Only this computer can open it by default. There is no sign-in, so think before changing this.
+    ports: ["${LISTEN:-127.0.0.1}:3000:3000"]
     depends_on:
       backend: {condition: service_healthy}
     restart: unless-stopped
+
 volumes:
   postgres-data:

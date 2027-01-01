@@ -44,7 +44,7 @@ export function parseTicketDetails(raw: string): TicketDetails {
       .concat([...text.matchAll(/\bPNR\b[^\n]*\n[^\n]*?\b(\d{10})\b/gi)].map(m => m[1]))
       .concat([...text.matchAll(/\bInvoice\s*(?:Number|No\.?)\s*[:\-]?\s*[A-Z]{2}\d{2}(\d{10})\d{1,4}\b/gi)].map(m => m[1]));
     if (votes.length) { const tally = new Map<string, number>(); for (const v of votes) tally.set(v, (tally.get(v) ?? 0) + 1); details.pnr = [...tally].sort((a, b) => b[1] - a[1])[0][0]; }
-    // OCR can garble the "Train No./Name" label; the value itself ("12637 / PANDIAN SF EXP") is distinctive enough.
+    // OCR can garble the "Train No./Name" label; the value itself ("12347 / SAMPLE SF EXP") is distinctive enough.
     if (!details.trainNumber || !details.trainName) {
       const loose = text.match(/(?:^|[\s:])(\d{5})\s*\/\s*([A-Z][A-Z0-9 .()'-]{2,60}?)(?=\s{2,}|\s+(?:SLEEPER|AC\b|FIRST|SECOND|THIRD|EXECUTIVE|CHAIR|GENERAL)\b|\s*\n|\s*$)/m);
       if (loose) { details.trainNumber ??= loose[1]; details.trainName ??= loose[2].trim(); }
@@ -81,9 +81,9 @@ export function parseTicketDetails(raw: string): TicketDetails {
   if(details.date&&/^\d{2}-[A-Za-z]{3}-\d{4}$/.test(details.date)){const [day,month,year]=details.date.split("-");const number=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(month.toLowerCase())+1;details.date=`${year}-${String(number).padStart(2,"0")}-${day}`;}
   if (details.date && /^\d{2}[-\/]\d{2}[-\/]\d{4}$/.test(details.date)) { const [day, month, year] = details.date.split(/[-\/]/); details.date = `${year}-${month}-${day}`; }
   for(const key of ["from","to","trainName"] as const)if(details[key])details[key]=details[key]!.replace(/[,;]\s*$/,"").trim();
-  // QR stations read "CHENNAI EGMORE - MS": keep the code, like the PDF table.
+  // QR stations read "NEW DELHI - NDLS": keep the code, like the PDF table.
   for(const key of ["from","to"] as const){const code=details[key]?.match(/\s[-–]\s*([A-Z]{1,5})$/)?.[1];if(code)details[key]=code;}
-  // IRCTC prints stations as "MADURAI JN (MDU)"; journeys use the code.
+  // IRCTC prints stations as "KANPUR CENTRAL (CNB)"; journeys use the code.
   for(const key of ["from","to"] as const){const code=details[key]?.match(/\(([A-Z]{2,5})\)/)?.[1];if(code)details[key]=code;}
   if(/\bQuota\s*[:\-]?\s*\n?\s*(?:PREMIUM\s+)?TATKAL\b|\((?:TQ|PT)\)/i.test(json?JSON.stringify(json):text))details.bookingType="tatkal";
   // Plan 3.2: booking status from the current-status column (else booking status); confirmed wins only when no RAC/WL is current.

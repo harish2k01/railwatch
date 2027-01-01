@@ -150,6 +150,8 @@ export function generateJourneys(raw: Rule, today = todayIST(), settings = EMPTY
 }
 /** Identifies occurrence records that routine edits and removal must retain. */
 function protectedRoutineOccurrence(journey:Journey,today:string){return journey.status!=="needs_booking"||Boolean(journey.manualOverride||journey.archivedAt)||journey.date<today;}
+/** The way back of a trip whose outbound date has passed: the routine no longer generates it, but the person is still travelling. */
+function returnAhead(journey: Journey, today: string) { const outbound = journey.id.match(/:(\d{4}-\d{2}-\d{2}):return$/)?.[1]; return journey.leg === "return" && journey.date >= today && outbound !== undefined && outbound < today; }
 const CHOICES = ["notes", "timeOffKept", "oneWay", "reminderOverride", "bookingType", "tatkalClass", "trainOriginDate", "checked", "checkSkipped", "checkExtra", "checkLists", "checkListsSkipped", "checkOff"] as const;
 /** Carries what the person chose for one planned trip onto its regenerated copy (routines are topped up on every save). */
 function keepChoices(next: Journey, old: Journey): Journey { return { ...next, ...Object.fromEntries(CHOICES.filter(k => old[k] !== undefined).map(k => [k, old[k]])) }; }
@@ -158,7 +160,7 @@ export function saveRule(planner: Planner, rule: Rule, today = todayIST()): Plan
   const generated = generateJourneys({...rule,windowDays:planner.settings.bookingWindowDays}, today, planner.settings);
   const existing = new Map(planner.journeys.map(j => [j.id, j]));
   // Preserve booked tickets and explicit exceptions, including dates removed from the rule.
-  const preserved = planner.journeys.filter(j => j.ruleId !== rule.id || protectedRoutineOccurrence(j,today));
+  const preserved = planner.journeys.filter(j => j.ruleId !== rule.id || protectedRoutineOccurrence(j,today) || returnAhead(j, today));
   const preservedIds = new Set(preserved.map(j => j.id));
   const additions = generated.filter(j => !preservedIds.has(j.id)).map(j => { const old = existing.get(j.id); return old ? keepChoices(j, old) : j; });
   return { ...planner, rules: [...planner.rules.filter(r => r.id !== rule.id), rule], journeys: [...preserved, ...additions] };
@@ -172,7 +174,7 @@ export const CANCELLED_RETENTION_DAYS = 7;
 export function reconcileJourneyLifecycle(planner:Planner,today:string):Planner{
  let changed=false;
  const journeys=planner.journeys.map(raw=>{
-  // Repair stations saved as "MADURAI JN. - MDU" by older ticket imports: keep the code.
+  // Repair stations saved as "KANPUR CENTRAL. - CNB" by older ticket imports: keep the code.
   const code=(v:string)=>v.match(/\s[-–]\s*([A-Z]{2,5})\s*$/)?.[1]??v;
   let j=raw;if(code(j.from)!==j.from||code(j.to)!==j.to){changed=true;j={...j,from:code(j.from),to:code(j.to)};}
   if(j.archivedAt)return j;

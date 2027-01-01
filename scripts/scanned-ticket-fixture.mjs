@@ -4,7 +4,7 @@ export async function scannedTicketFixture(context,date,pages=1){
  let jpeg;
  try{
   await page.setViewportSize({width:1000,height:700});
-  await page.setContent(`<html><body style="margin:40px;background:white;color:black;font:24px monospace;line-height:1.8"><h2>Electronic Reservation Slip</h2><div>PNR: 1234567890</div><div>Train No: 12345</div><div>Train Name: SAMPLE EXPRESS</div><div>From: Madurai</div><div>To: Chennai</div><div>Journey Date: ${date}</div><div>Class: SL</div><div>Departure: 23:10</div><div>Current Status: CNF/S2/17/UPPER</div></body></html>`);
+  await page.setContent(`<html><body style="margin:40px;background:white;color:black;font:24px monospace;line-height:1.8"><h2>Electronic Reservation Slip</h2><div>PNR: 1234567890</div><div>Train No: 12345</div><div>Train Name: SAMPLE EXPRESS</div><div>From: Kanpur</div><div>To: New Delhi</div><div>Journey Date: ${date}</div><div>Class: SL</div><div>Departure: 23:10</div><div>Current Status: CNF/S2/17/UPPER</div></body></html>`);
   jpeg=await page.screenshot({type:"jpeg",quality:95});
  }finally{await page.close();}
  const chunks=[Buffer.from("%PDF-1.4\n")],offsets=[0];let length=chunks[0].length;

@@ -3,16 +3,16 @@ import { rideMinutes, statYears, yearStats } from "./stats";
 import type { Journey } from "./travel-planner";
 
 let n = 0;
-const trip = (over: Partial<Journey> = {}): Journey => ({ id: "t" + n++, from: "MDU", to: "MS", date: "2026-03-06", departure: "21:40", train: "", travelClass: "3A", windowDays: 60, originOffset: 0, status: "completed", pnr: "1234567890", notes: "", ...over });
+const trip = (over: Partial<Journey> = {}): Journey => ({ id: "t" + n++, from: "CNB", to: "NDLS", date: "2026-03-06", departure: "21:40", train: "", travelClass: "3A", windowDays: 60, originOffset: 0, status: "completed", pnr: "1234567890", notes: "", ...over });
 const today = "2026-12-19";
 
 describe("Your Year", () => {
   it("counts trips, time, stations and the top route", () => {
-    const js = [trip({ arrival: "05:10", trainNumber: "12345", trainName: "Test Express" }), trip({ from: "MS", to: "MDU", date: "2026-03-08", departure: "22:00", arrival: "06:30", trainNumber: "12345", trainName: "Test Express" }), trip({ to: "TPJ", date: "2026-07-01" }), trip({ date: "2025-01-01" }), trip({ status: "skipped", date: "2026-04-01" })];
+    const js = [trip({ arrival: "05:10", trainNumber: "12345", trainName: "Test Express" }), trip({ from: "NDLS", to: "CNB", date: "2026-03-08", departure: "22:00", arrival: "06:30", trainNumber: "12345", trainName: "Test Express" }), trip({ to: "TPJ", date: "2026-07-01" }), trip({ date: "2025-01-01" }), trip({ status: "skipped", date: "2026-04-01" })];
     const s = yearStats(js, 2026, today);
-    expect(s).toMatchObject({ trips: 3, minutes: 450 + 510, stations: 3, route: ["MDU", "MS"], routeTrips: 2, routeTrain: "12345 Test Express", routeClass: "3A", earliest: "21:40" });
+    expect(s).toMatchObject({ trips: 3, minutes: 450 + 510, stations: 3, route: ["CNB", "NDLS"], routeTrips: 2, routeTrain: "12345 Test Express", routeClass: "3A", earliest: "21:40" });
     expect(s.byMonth[2]).toBe(2);
-    expect(s.longest).toEqual({ from: "MS", to: "MDU", date: "2026-03-08" });
+    expect(s.longest).toEqual({ from: "NDLS", to: "CNB", date: "2026-03-08" });
   });
   it("adds up spend less refunds, leaving out skipped trips", () => {
     const s = yearStats([trip({ fare: { total: 1000, refund: 200 } }), trip({ status: "cancelled", fare: { total: 500, refund: 400 } }), trip({ status: "skipped", fare: { total: 900 } })], 2026, today);
