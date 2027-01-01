@@ -1,2 +1,1 @@
-export type FeaturePolicy = {weekStartsOn:0|1;routineHorizonMode:"months"|"count";routineMonthsAhead:number;routineTicketCount:number;allowSignups:boolean;bookingWindowDays:number;remindersEnabled:boolean;telegramEnabled:boolean;googleCalendarEnabled:boolean;ticketUploadsEnabled:boolean;calendarExportEnabled:boolean};
-export type UserProfile = {id:string;name:string;email:string;emailVerified?:boolean;phoneNumber:string;role:"ADMIN"|"USER";policy:FeaturePolicy};
+export type FeaturePolicy = {weekStartsOn:0|1;routineHorizonMode:"months"|"count";routineMonthsAhead:number;routineTicketCount:number;bookingWindowDays:number;remindersEnabled:boolean;telegramEnabled:boolean;googleCalendarEnabled:boolean;ticketUploadsEnabled:boolean;calendarExportEnabled:boolean};

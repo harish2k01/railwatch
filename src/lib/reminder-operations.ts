@@ -1,3 +1,4 @@
+import { WORKSPACE_ID, lockWorkspace } from "./workspace-id";
 import {reminderJourneyId} from "./reminder-reference";
 import {storedPlanner} from "./workspace-storage";
 import { prisma } from "./db";
@@ -8,7 +9,7 @@ import { getProviderConfiguration, telegramConfigured } from "./provider-config"
 import { reminderJobs } from "./railwatch-jobs";
 import { logger } from "./logger";
 
-/** Classifies actionable scheduler and queue problems without exposing account data. */
+/** Classifies actionable scheduler and queue problems without exposing trip data. */
 export function operationAlerts(input:{succeededAt:Date|null;startedAt:Date|null;failedAt:Date|null;exhausted:number;missed:number;oldestDueAt:Date|null},now=new Date()) {
   const alerts:string[]=[];
   if(!input.succeededAt||now.getTime()-input.succeededAt.getTime()>180000)alerts.push("The scheduler has not completed successfully in the last three minutes.");
@@ -20,9 +21,9 @@ export function operationAlerts(input:{succeededAt:Date|null;startedAt:Date|null
   return alerts;
 }
 
-/** Reads durable heartbeat and bounded queue aggregates for administrators and monitoring. */
+/** Reads durable heartbeat and bounded queue aggregates for Settings and monitoring. */
 export async function reminderHealth(now=new Date()) {
-  const external={kind:{in:["EMAIL","PUSH","TELEGRAM"]}};
+  const external={kind:{in:["PUSH","TELEGRAM"]}};
   const eligible={...external,state:{in:["PENDING","FAILED"]},attempts:{lt:5}};
   const [heartbeat,counts,oldest,failures,scheduled,due,overdue,next,channels]=await Promise.all([
     prisma.railOperations.findUnique({where:{id:"scheduler"}}),
@@ -41,22 +42,21 @@ export async function reminderHealth(now=new Date()) {
   return {...timing,durationMs:heartbeat?.durationMs??null,failureCount:heartbeat?.failureCount??0,states,exhausted,oldestDueAt:oldest._min.dueAt,queue:{scheduled,due,overdue,nextAt:next._min.dueAt,channels:Object.fromEntries(channels.map(row=>[row.kind,row._count]))},providerFailures:Object.fromEntries(failures.map(row=>[row.kind,row._count])),alerts:operationAlerts({...timing,exhausted,missed:states.MISSED??0,oldestDueAt:oldest._min.dueAt},now)};
 }
 
-/** Audits a single administrator retry after rechecking current ownership and eligibility. */
-export async function retryReminder(id:string,actorId:string,now=new Date()) {
+/** Queues one retry after checking the reminder is still needed. */
+export async function retryReminder(id:string,now=new Date()) {
   const policy=await getFeaturePolicy(),config=await getProviderConfiguration();
   return prisma.$transaction(async tx=>{
     const job=await tx.railJob.findUnique({where:{id}});
     if(!job)throw new ApiError(404,"Reminder not found.","NOT_FOUND");
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${job.userId} FOR UPDATE`;
-    const workspace=await tx.railWorkspace.findUnique({where:{userId:job.userId},include:{user:true}});
-    if(!workspace?.user.isActive||!policy.remindersEnabled||!['MISSED','FAILED'].includes(job.state))throw new ApiError(409,"This reminder can no longer be retried.","REMINDER_NOT_RETRYABLE");
-    const planner=applyAccountSettings(await storedPlanner(tx,job.userId,workspace,[reminderJourneyId(job.payload)??""]),policy,workspace.user.phoneNumber??"",await tx.railTelegram.findUnique({where:{userId:job.userId}}),telegramConfigured(config)?config.telegram!.id:undefined);
-    const devices=await tx.railPush.findMany({where:{userId:job.userId},select:{id:true}});
-    const actual=reminderJobs(planner,now,workspace.user.emailVerifiedAt?workspace.user.email:undefined,devices.map(d=>d.id)).find(j=>j.key===job.key);
-    if(!actual||job.kind==='WHATSAPP'||(job.kind==='TELEGRAM'&&!policy.telegramEnabled))throw new ApiError(409,"The journey or delivery preferences changed. This reminder is no longer needed.","REMINDER_NO_LONGER_NEEDED");
+    await lockWorkspace(tx);
+    const workspace=await tx.railWorkspace.findUnique({where:{id: WORKSPACE_ID}});
+    if(!workspace||!policy.remindersEnabled||!['MISSED','FAILED'].includes(job.state))throw new ApiError(409,"This reminder can no longer be retried.","REMINDER_NOT_RETRYABLE");
+    const planner=applyAccountSettings(await storedPlanner(tx,workspace,[reminderJourneyId(job.payload)??""]),policy,await tx.railTelegram.findUnique({where:{id: WORKSPACE_ID}}),telegramConfigured(config)?config.telegram!.id:undefined);
+    const devices=await tx.railPush.findMany({where:{},select:{id:true}});
+    const actual=reminderJobs(planner,now,devices.map(d=>d.id)).find(j=>j.key===job.key);
+    if(!actual||(job.kind==='TELEGRAM'&&!policy.telegramEnabled))throw new ApiError(409,"The journey or delivery preferences changed. This reminder is no longer needed.","REMINDER_NO_LONGER_NEEDED");
     const saved=await tx.railJob.updateMany({where:{id,state:job.state,updatedAt:job.updatedAt},data:{state:"PENDING",attempts:0,dueAt:now,retryRequestedAt:now,lastError:null,lease:null,leaseUntil:null}});
     if(!saved.count)throw new ApiError(409,"The reminder changed. Refresh before retrying.","REMINDER_CONFLICT");
-    await tx.auditLog.create({data:{actorId,action:"reminder.retry_requested",targetType:"RailJob",targetId:id,metadata:{kind:job.kind,previousState:job.state}}});
     logger.info("reminder.retry_requested",{jobId:id,kind:job.kind});
     return {message:"Retry queued. The scheduler will check eligibility again before sending."};
   });
@@ -78,5 +78,5 @@ export function reminderMetrics(health:Awaited<ReturnType<typeof reminderHealth>
     railwatch_reminder_oldest_due_age_seconds:health.oldestDueAt?Math.max(0,(now.getTime()-health.oldestDueAt.getTime())/1000):0,
   };
   return Object.entries(values).map(([name,value])=>`# TYPE ${name} ${name.endsWith('_total')?'counter':'gauge'}\n${name} ${value}`).join('\n')+'\n# TYPE railwatch_reminder_provider_failures gauge\n'+
-    ["EMAIL","PUSH","TELEGRAM"].map(kind=>`railwatch_reminder_provider_failures{channel="${kind}"} ${health.providerFailures[kind]??0}`).join('\n')+'\n';
+    ["PUSH","TELEGRAM"].map(kind=>`railwatch_reminder_provider_failures{channel="${kind}"} ${health.providerFailures[kind]??0}`).join('\n')+'\n';
 }

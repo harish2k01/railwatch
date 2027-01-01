@@ -13,20 +13,20 @@ export const sealTicket = (bytes: Buffer) => encryptBytes(bytes);
 /** Storage for ticket originals; the database is the only backend today. */
 export const ticketStorage = {
   /** Returns the original and its metadata, or null when the account has no such file. */
-  async get(db: Db, userId: string, id: string): Promise<StoredTicket | null> {
-    const row = await db.railFile.findUnique({ where: { userId_id: { userId, id } }, select: { name: true, type: true, size: true, payloadBytes: true } });
+  async get(db: Db, id: string): Promise<StoredTicket | null> {
+    const row = await db.railFile.findUnique({ where: { id }, select: { name: true, type: true, size: true, payloadBytes: true } });
     return row ? { name: row.name, type: row.type, size: row.size, bytes: ticketBytes(row) } : null;
   },
   /** Stores a new original as encrypted raw bytes. Pass `encrypted` (from sealTicket) to keep the encryption outside a transaction. */
-  async put(db: Db, userId: string, id: string, file: { name: string; type: string; bytes: Buffer; encrypted?: ReturnType<typeof encryptBytes> }) {
-    await db.railFile.create({ data: { id, userId, name: file.name, type: file.type, size: file.bytes.length, payloadBytes: file.encrypted ?? encryptBytes(file.bytes) } });
+  async put(db: Db, id: string, file: { name: string; type: string; bytes: Buffer; encrypted?: ReturnType<typeof encryptBytes> }) {
+    await db.railFile.create({ data: { id, name: file.name, type: file.type, size: file.bytes.length, payloadBytes: file.encrypted ?? encryptBytes(file.bytes) } });
   },
   /** Removes an original. */
-  async delete(db: Db, userId: string, id: string) {
-    await db.railFile.deleteMany({ where: { userId, id } });
+  async delete(db: Db, id: string) {
+    await db.railFile.deleteMany({ where: { id } });
   },
   /** Total stored bytes for the account (plaintext sizes, used for the quota). */
-  async usage(db: Db, userId: string) {
-    return (await db.railFile.aggregate({ where: { userId }, _sum: { size: true } }))._sum.size ?? 0;
+  async usage(db: Db, ) {
+    return (await db.railFile.aggregate({ where: {}, _sum: { size: true } }))._sum.size ?? 0;
   },
 };

@@ -12,21 +12,21 @@ it("rejects arbitrary, local, credential-bearing and non-HTTPS push endpoints", 
 it("routes Apple push over working IPv4 and exposes a safe actionable delivery error",async()=>{
   mocks.find.mockResolvedValue({subscription:JSON.stringify({endpoint:"https://web.push.apple.com/token",keys:{auth:"a",p256dh:"b"}})});
   mocks.upsert.mockResolvedValue({publicKey:"public",privateKey:"private"});mocks.send.mockResolvedValue({});
-  await sendBrowserPush("owner","iphone","Test","test");
+  await sendBrowserPush("iphone","Test","test");
   expect(mocks.send.mock.lastCall?.[2].agent.options.family).toBe(4);
   mocks.send.mockRejectedValue({statusCode:403,body:"private bearer URL"});
-  await expect(sendBrowserPush("owner","iphone","Test","test")).rejects.toThrow("enable them again");
+  await expect(sendBrowserPush("iphone","Test","test")).rejects.toThrow("enable them again");
 });
 it("sends encrypted subscription data with a stable journey tag and removes expired devices", async () => {
   mocks.find.mockResolvedValue({ subscription: JSON.stringify({ endpoint: "https://fcm.googleapis.com/a", keys: { auth: "a", p256dh: "b" } }) });
   mocks.upsert.mockResolvedValue({ publicKey: "public", privateKey: "private" });
   mocks.send.mockResolvedValue({});
-  await sendBrowserPush("owner", "device", "Book your train", "railwatch-journey-j1");
-  expect(mocks.find).toHaveBeenCalledWith({ where: { id: "device", userId: "owner" } });
+  await sendBrowserPush("device", "Book your train", "railwatch-journey-j1");
+  expect(mocks.find).toHaveBeenCalledWith({ where: { id: "device" } });
   expect(JSON.parse(mocks.send.mock.lastCall?.[1])).toMatchObject({ tag: "railwatch-journey-j1", url: "/journeys?journey=j1" });
   mocks.send.mockRejectedValue({ statusCode: 410 });
-  await sendBrowserPush("owner", "device", "Book", "same-tag");
-  expect(mocks.remove).toHaveBeenCalledWith({ where: { id: "device", userId: "owner" } });
+  await sendBrowserPush("device", "Book", "same-tag");
+  expect(mocks.remove).toHaveBeenCalledWith({ where: { id: "device" } });
 });
 it("marks reminders urgent and lets them expire once they stop being useful", async () => {
   const now = new Date("2026-12-31T02:15:00Z");
@@ -36,6 +36,6 @@ it("marks reminders urgent and lets them expire once they stop being useful", as
   mocks.find.mockResolvedValue({ subscription: JSON.stringify({ endpoint: "https://fcm.googleapis.com/a", keys: { auth: "a", p256dh: "b" } }) });
   mocks.upsert.mockResolvedValue({ publicKey: "public", privateKey: "private" });
   mocks.send.mockResolvedValue({});
-  await sendBrowserPush("owner", "device", "Book", "tag");
+  await sendBrowserPush("device", "Book", "tag");
   expect(mocks.send.mock.lastCall?.[2]).toMatchObject({ urgency: "high", TTL: 3600 });
 });

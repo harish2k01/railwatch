@@ -1,4 +1,4 @@
-import { assertCronSecret } from "@/lib/auth";
+import { assertCronSecret } from "@/lib/worker-secret";
 import { jsonData,routeError } from "@/lib/http";
 import { Pool } from "pg";
 import { runScheduledWork } from "@/backend/scheduler";

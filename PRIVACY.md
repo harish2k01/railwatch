@@ -1,9 +1,16 @@
 # Privacy
 
-RailWatch is self-hosted. The operator controls stored data and retention.
+RailWatch is self-hosted. You control what is stored and for how long. It has no sign-in and keeps no name, email address or password.
 
-The application stores account identity, sessions, encrypted travel plans and optional ticket details, uploaded PDF originals, reminder jobs, company holidays and personal leave, encrypted Google OAuth credentials, and security audit records. Telegram reminders send route and travel/booking dates to Telegram and the connected account. Google sync sends journey and holiday events to the connected calendar. Uploaded tickets may contain passenger information; access is restricted to the account owner.
+It stores your travel plans and ticket details (encrypted), ticket PDFs (encrypted), reminder history, company holidays and leave, the devices you turned notifications on for, and, if you connect them, your Telegram chat and Google Calendar credentials (encrypted).
 
-Deleting an account cascades its workspace, files, jobs, calendar connection, sessions, and tokens. Calendar events and previously delivered provider messages are external copies. Database backups have separate retention and must be protected along with the encryption key. Operators should establish and test backup, account, audit, and attachment retention policies.
+What leaves your server:
 
-Image and QR uploads are processed locally for extraction and are not uploaded or stored. PDF originals are encrypted in PostgreSQL and permanently removed seven days after cancellation or completion; journey history and entered ticket details are retained. Previously created backups have independent retention.
+- Device notifications go through your browser maker's push service. The message is encrypted for your device.
+- Telegram reminders send the route and dates to Telegram.
+- Google Calendar sync sends trips and holidays to the calendar you connect.
+- Checking a PNR sends that PNR to Indian Railways, only when you ask for it.
+
+Tickets and QR codes are read in your browser. Ticket PDFs are deleted after the time set in Settings (7 days after a trip finishes or is cancelled, by default). Trip history and ticket details stay until you delete them.
+
+Your own database backups are outside RailWatch and keep their own copies.

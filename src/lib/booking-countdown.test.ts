@@ -16,7 +16,7 @@ describe("booking countdown", () => {
     expect(countdownAt({ ...planner, settings: { ...planner.settings, bookingCountdown: false } }, trip())).toBeUndefined();
   });
   it("is planned for push devices with its own text", () => {
-    const jobs = reminderJobs({ ...planner, journeys: [trip()] }, new Date("2026-12-20T00:00:00Z"), undefined, ["phone"]).filter(j => j.type === "countdown");
+    const jobs = reminderJobs({ ...planner, journeys: [trip()] }, new Date("2026-12-20T00:00:00Z"),["phone"]).filter(j => j.type === "countdown");
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ kind: "PUSH", deviceId: "phone", dueAt: new Date("2026-12-31T02:15:00.000Z") });
     expect(jobs[0].message).toBe("Booking opens in 15 minutes, at 8:00 AM IST, for AAA to BBB on 1 March. Log in to IRCTC now.");
@@ -38,6 +38,6 @@ describe("booking countdown", () => {
     expect(usefulUntil("booking", trip(), new Date("2026-12-31T01:30:00Z")).toISOString()).toBe("2026-12-31T13:30:00.000Z");
   });
   it("stops once the window has been open for an hour", () => {
-    expect(reminderJobs({ ...planner, journeys: [trip()] }, new Date("2026-12-31T03:30:00Z"), undefined, ["phone"]).some(j => j.type === "countdown")).toBe(false);
+    expect(reminderJobs({ ...planner, journeys: [trip()] }, new Date("2026-12-31T03:30:00Z"),["phone"]).some(j => j.type === "countdown")).toBe(false);
   });
 });

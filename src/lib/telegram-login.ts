@@ -1,3 +1,4 @@
+import { WORKSPACE_ID } from "./workspace-id";
 import { randomBytes,createHash } from "node:crypto";
 import { createRemoteJWKSet,jwtVerify,type JWTVerifyGetKey } from "jose";
 import { prisma } from "./db";
@@ -16,9 +17,9 @@ export function authorizationDetails(bot:TelegramConfiguration){
   return {url:url.href,state,verifier,nonce};
 }
 /** Creates a short-lived account-bound authorization flow with anti-replay state. */
-export async function beginTelegramLogin(userId:string,bot:TelegramConfiguration){
+export async function beginTelegramLogin(bot:TelegramConfiguration){
   const details=authorizationDetails(bot),data={providerId:bot.id,linkTokenHash:null,linkExpiresAt:null,authStateHash:tokenHash(details.state),authExpiresAt:new Date(Date.now()+600000),authPayload:encryptSecret(JSON.stringify({verifier:details.verifier,nonce:details.nonce,credentialHash:loginCredentialHash(bot)}))};
-  await prisma.railTelegram.upsert({where:{userId},create:{userId,...data},update:data});
+  await prisma.railTelegram.upsert({where:{id: WORKSPACE_ID},create:{...data},update:data});
   return details.url;
 }
 /** Verifies Telegram identity tokens against the provider signing keys and expected claims. */
@@ -31,17 +32,17 @@ export async function verifyTelegramIdentity(token:string,bot:TelegramConfigurat
   return {chatId:String(id),username:typeof payload.preferred_username==="string"?payload.preferred_username.slice(0,100):null};
 }
 /** Consumes the account-bound authorization flow and links the verified Telegram identity. */
-export async function completeTelegramLogin(userId:string,state:string,code:string){
+export async function completeTelegramLogin(state:string,code:string){
   const config=await getProviderConfiguration(),bot=config.telegram;
   if(!bot||!telegramLoginConfigured(config)||! /^[A-Za-z0-9_-]{43}$/.test(state)||!code||code.length>4096)throw new ApiError(400,"Telegram authorization expired. Try connecting again.");
-  const pending=await prisma.railTelegram.findUnique({where:{userId}});
+  const pending=await prisma.railTelegram.findUnique({where:{id: WORKSPACE_ID}});
   if(pending?.providerId!==bot.id||pending.authStateHash!==tokenHash(state)||!pending.authPayload||!pending.authExpiresAt||pending.authExpiresAt<=new Date())throw new ApiError(400,"Telegram authorization expired. Try connecting again.");
-  const claimed=await prisma.railTelegram.updateMany({where:{userId,authStateHash:pending.authStateHash,authExpiresAt:{gt:new Date()}},data:{authStateHash:null,authPayload:null,authExpiresAt:null}});
+  const claimed=await prisma.railTelegram.updateMany({where:{id: WORKSPACE_ID,authStateHash:pending.authStateHash,authExpiresAt:{gt:new Date()}},data:{authStateHash:null,authPayload:null,authExpiresAt:null}});
   if(!claimed.count)throw new Error("Authorization already used");
   const saved=JSON.parse(decryptSecret(pending.authPayload)!);
   if(saved.credentialHash!==loginCredentialHash(bot))throw new Error("Login configuration changed");
   const response=await fetch("https://oauth.telegram.org/token",{method:"POST",redirect:"error",headers:{Authorization:"Basic "+Buffer.from(`${bot.clientId}:${bot.clientSecret}`).toString("base64"),"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:telegramLoginRedirect(),client_id:bot.clientId!,code_verifier:saved.verifier}),signal:AbortSignal.timeout(15000)});
   const tokens=await response.json().catch(()=>null);if(!response.ok||typeof tokens?.id_token!=="string")throw new Error("Telegram authorization failed");
   const identity=await verifyTelegramIdentity(tokens.id_token,bot,saved.nonce);
-  await bindTelegramAccount(userId,identity.chatId,identity.username,bot,loginCredentialHash(bot));
+  await bindTelegramAccount(identity.chatId,identity.username,bot,loginCredentialHash(bot));
 }

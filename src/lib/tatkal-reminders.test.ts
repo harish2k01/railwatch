@@ -22,7 +22,7 @@ it("uses independent AC/non-AC defaults and custom schedules beyond the three hi
 it("queues cancellation follow-ups per channel/device, stops after confirmation, and uses cancellation wording",()=>{
  const planner=structuredClone(EMPTY_PLANNER),now=new Date("2026-12-01T03:00:00Z");
  const j={...journey,status:"cancellation_needed" as const};planner.journeys=[j];planner.settings.telegramEnabled=true;
- const jobs=reminderJobs(planner,now,undefined,["phone"]);
+ const jobs=reminderJobs(planner,now,["phone"]);
  expect(jobs.map(j=>j.kind).sort()).toEqual(["PUSH","TELEGRAM"]);expect(jobs[0].message).toContain("Cancel your ticket");
  expect(telegramBookingMessage(j)).toContain("Cancellation Reminder");expect(telegramBookingMessage({...journey,bookingType:"tatkal",tatkalClass:"ac"})).toContain("10:00 AM IST");
  planner.journeys=[{...j,status:"cancelled"}];expect(reminderJobs(planner,now)).toEqual([]);

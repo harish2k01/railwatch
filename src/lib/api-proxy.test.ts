@@ -29,7 +29,7 @@ describe("private backend API proxy", () => {
     vi.stubEnv("BACKEND_URL", "http://backend.internal:3001");
     const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetcher);
-    await GET(new Request("https://railwatch.example/api/auth/session", { headers: {
+    await GET(new Request("https://railwatch.example/api/settings", { headers: {
       "x-real-ip": "203.0.113.7", "x-forwarded-for": "203.0.113.7",
       "cf-connecting-ip": "198.51.100.1", "true-client-ip": "198.51.100.2", "x-railwatch-client-address": "198.51.100.3",
     } }));
@@ -42,7 +42,7 @@ describe("private backend API proxy", () => {
     vi.stubEnv("BACKEND_URL", "http://backend.internal:3001");
     const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetcher);
-    await GET(new Request("https://railwatch.example/api/auth/session", { headers: { "x-railwatch-client-address": "198.51.100.3", "x-real-ip": "not an address" } }));
+    await GET(new Request("https://railwatch.example/api/settings", { headers: { "x-railwatch-client-address": "198.51.100.3", "x-real-ip": "not an address" } }));
     expect((fetcher.mock.calls[0][1].headers as Headers).has("x-railwatch-client-address")).toBe(false);
   });
 

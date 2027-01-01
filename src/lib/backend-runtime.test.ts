@@ -7,7 +7,7 @@ import { createBackend } from "@/backend/server";
 // Cold Fastify route initialization under coverage uses the same budget as DB integration tests.
 describe("dedicated backend runtime", {timeout:process.env.CI?60000:15000}, () => {
   it("isolates cookies during concurrent requests and forwards every response cookie", async () => {
-    const calls = ["alice", "bob"].map(name => withRequestContext(new Request("http://localhost/api/auth/login", { headers: { cookie: "session=" + name } }), async () => {
+    const calls = ["alice", "bob"].map(name => withRequestContext(new Request("http://localhost/api/railwatch/google/callback", { headers: { cookie: "session=" + name } }), async () => {
       const jar = await cookies();
       await new Promise(resolve => setTimeout(resolve, name === "alice" ? 10 : 1));
       expect(jar.get("session")?.value).toBe(name);
@@ -54,7 +54,7 @@ describe("dedicated backend runtime", {timeout:process.env.CI?60000:15000}, () =
     const server = createBackend();
     try {
       expect((await server.inject({ method: "GET", url: "/api/health/live" })).json()).toEqual({ status: "ok" });
-      const invalid = await server.inject({ method: "PATCH", url: "/api/railwatch/profile", headers: { origin: "https://foreign.invalid", "x-forwarded-host": "foreign.invalid", "content-type": "application/json" }, payload: "{}" });
+      const invalid = await server.inject({ method: "PATCH", url: "/api/settings", headers: { origin: "https://foreign.invalid", "x-forwarded-host": "foreign.invalid", "content-type": "application/json" }, payload: "{}" });
       expect(invalid.statusCode).toBe(403);
       const oversize = await server.inject({ method: "PUT", url: "/api/railwatch/workspace", headers: { "content-type": "application/json" }, payload: "x".repeat(11_000_001) });
       expect(oversize.statusCode).toBe(413);

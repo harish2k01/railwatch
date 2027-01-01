@@ -32,8 +32,8 @@ export function pushLifetime(usefulUntil: Date | undefined, now = new Date()) {
   return usefulUntil ? Math.min(86400, Math.max(60, Math.round((usefulUntil.getTime() - now.getTime()) / 1000))) : 3600;
 }
 /** Sends to one owned device; expired browser subscriptions are removed rather than retried. */
-export async function sendBrowserPush(userId: string, deviceId: string, message: string, tag: string, actions: "booking" | "none" = "none", usefulUntil?: Date) {
-  const device = await prisma.railPush.findFirst({ where: { id: deviceId, userId } });
+export async function sendBrowserPush(deviceId: string, message: string, tag: string, actions: "booking" | "none" = "none", usefulUntil?: Date) {
+  const device = await prisma.railPush.findFirst({ where: { id: deviceId } });
   if (!device) return;
   const subscription = JSON.parse(decryptSecret(device.subscription)!) as webpush.PushSubscription;
   if (!validPushEndpoint(subscription.endpoint)) throw new ApiError(400, "Unsupported browser push service.");
@@ -49,7 +49,7 @@ export async function sendBrowserPush(userId: string, deviceId: string, message:
     logger.info("push.delivered", { deviceId });
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
-    if (status === 404 || status === 410) { await prisma.railPush.deleteMany({ where: { id: deviceId, userId } }); logger.info("push.expired", { deviceId }); return; }
+    if (status === 404 || status === 410) { await prisma.railPush.deleteMany({ where: { id: deviceId } }); logger.info("push.expired", { deviceId }); return; }
     const code = (error as { code?: string }).code;
     logger.error("push.delivery_failed", { deviceId, status, code });
     throw new ApiError(502, status === 403 ? "The push service rejected this device. Disable notifications on this device, then enable them again." : "Could not reach this device’s push service. Try again shortly.", "PUSH_DELIVERY_FAILED");
