@@ -33,5 +33,5 @@ export function mergeWorkspace(base: Planner, edited: Planner, latest: Planner):
   for (const key of Object.keys(edited.settings) as (keyof Planner["settings"])[]) {
     Object.assign(settings, { [key]: choose(base.settings[key], edited.settings[key], latest.settings[key]) });
   }
-  return { ...latest, settings, journeys: records(base.journeys, edited.journeys, latest.journeys), rules: records(base.rules, edited.rules, latest.rules), holidays: records(base.holidays, edited.holidays, latest.holidays) };
+  return { ...latest, settings, checklists: choose(base.checklists, edited.checklists, latest.checklists), journeys: records(base.journeys, edited.journeys, latest.journeys), rules: records(base.rules, edited.rules, latest.rules), holidays: records(base.holidays, edited.holidays, latest.holidays) };
 }

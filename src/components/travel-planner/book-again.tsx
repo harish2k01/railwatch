@@ -16,7 +16,7 @@ export function BookAgain({ source, planner, today, save }: { source: Journey; p
   const suggestions = bookAgainDates(source, today), back = returnOf(planner, source);
   const [date, setDate] = useState(""), [withReturn, setWithReturn] = useState(Boolean(back)), [busy, setBusy] = useState(false);
   const window = planner.settings.bookingWindowDays;
-  const draft = date ? bookAgain(source, date, "", window) : undefined, opens = draft && bookingDay(draft);
+  const draft = date ? { ...bookAgain(source, date, "", window), bookingRules: planner.settings.bookingRules } : undefined, opens = draft && bookingDay(draft);
   const gap = back ? daysBetween(source.date, back.date) : 0;
   const label = (d: string) => formatDay(d, { weekday: "short", day: "numeric", month: "short" });
   const details = [source.trainNumber ? [source.trainNumber, source.trainName].filter(Boolean).join(" ") : source.train, source.travelClass, source.departureConfirmed && source.departure ? `departs ${source.departure}` : "", source.bookingType === "tatkal" ? "Tatkal" : ""].filter(Boolean).join(" · ");

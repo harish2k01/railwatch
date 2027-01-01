@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "journeys": [
+    {
+      "id": "two-tickets", "from": "AAA", "to": "BBB", "date": "2027-03-12", "departure": "21:00", "departureConfirmed": true,
+      "train": "TEST EXPRESS", "trainNumber": "12345", "trainName": "TEST EXPRESS", "travelClass": "3A", "windowDays": 90, "originOffset": 0,
+      "status": "booked", "pnr": "1234567890", "notes": "", "coach": "B1", "seat": "12", "berth": "LB", "ticketStatus": "CNF",
+      "fare": { "total": 1500, "ticket": 1450, "convenience": 50 },
+      "ruleId": "friday", "leg": "outbound", "readTickets": ["pdf-1", "pdf-2"],
+      "attachments": [
+        { "id": "pdf-1", "name": "first.pdf", "type": "application/pdf", "size": 14, "createdAt": "2027-01-01T00:00:00.000Z" },
+        { "id": "pdf-2", "name": "second.pdf", "type": "application/pdf", "size": 14, "createdAt": "2027-01-02T00:00:00.000Z" }
+      ],
+      "otherTickets": [
+        { "id": "first", "status": "cancellation_needed", "pnr": "1234567891", "trainNumber": "12346", "travelClass": "SL", "ticketStatus": "WL", "currentStatus": "WL 12", "fare": { "total": 500, "refund": 0 }, "files": ["pdf-1"] }
+      ],
+      "checked": ["ID proof"], "checkSkipped": ["Phone charger"], "checkExtra": ["Blanket"], "checkLists": ["trek"], "checkListsSkipped": ["night"],
+      "bookingRules": { "opensAt": "09:00", "tatkalDaysBefore": 2, "tatkalAcAt": "10:30", "tatkalNonAcAt": "11:30" }
+    },
+    {
+      "id": "snoozed", "from": "BBB", "to": "AAA", "date": "2099-03-14", "departure": "20:00", "train": "", "travelClass": "SL", "windowDays": 90, "originOffset": 0,
+      "status": "needs_booking", "pnr": "", "notes": "Window seat", "snoozedUntil": "2099-01-05T03:30:00.000Z", "checkOff": true,
+      "bookingRules": { "opensAt": "09:00", "tatkalDaysBefore": 2, "tatkalAcAt": "10:30", "tatkalNonAcAt": "11:30" }
+    }
+  ],
+  "rules": [
+    { "id": "friday", "name": "Friday Home", "from": "AAA", "to": "BBB", "train": "", "travelClass": "3A", "windowDays": 90, "originOffset": 0, "start": "2027-01-01", "paused": true, "excludedDates": [], "weekdays": [5], "intervalWeeks": 1, "departure": "21:00", "returnDeparture": "", "returnTrain": "", "returnOriginOffset": 0 }
+  ],
+  "holidays": [{ "id": "h1", "name": "Test Holiday", "date": "2027-03-15", "type": "company" }],
+  "checklists": [
+    { "id": "every", "name": "Every Trip", "items": ["Ticket saved offline", "ID proof", "Phone charger"], "rule": { "kind": "always", "values": [] } },
+    { "id": "friday-list", "name": "Friday Bag", "items": ["Laptop"], "rule": { "kind": "routine", "values": ["friday"] } },
+    { "id": "route-list", "name": "Home Keys", "items": ["Keys"], "rule": { "kind": "route", "values": ["AAA>BBB"] } },
+    { "id": "night", "name": "Overnight", "items": ["Torch"], "rule": { "kind": "overnight", "values": [] } },
+    { "id": "trek", "name": "Trek", "items": ["Boots"], "rule": { "kind": "manual", "values": [] } }
+  ],
+  "settings": {
+    "reminderTimes": ["previous_evening", "morning", "opening"], "reminderClock": { "previous_evening": "20:00", "morning": "07:00", "opening": "07:55" },
+    "cancellationEnabled": true, "cancellationTime": "09:00", "bookingWindowDays": 90,
+    "bookingRules": { "opensAt": "09:00", "tatkalDaysBefore": 2, "tatkalAcAt": "10:30", "tatkalNonAcAt": "11:30" },
+    "routineHorizonMode": "count", "routineMonthsAhead": 4, "routineTicketCount": 12, "weekStartsOn": 1, "weekendDays": [0, 6], "theme": "dark",
+    "pnrNudges": true, "bookingCountdown": false, "checklistNudge": true
+  },
+  "attachmentFiles": [
+    { "id": "pdf-1", "data": "data:application/pdf;base64,JVBERi0xLjQKZmlyc3Q=" },
+    { "id": "pdf-2", "data": "data:application/pdf;base64,JVBERi0xLjQKb3RoZXI=" }
+  ]
+}

@@ -15,7 +15,7 @@ export async function deleteTicketFile(id: string) { await fileRequest(id,{metho
 export function validateTicketFile(file:File):TicketAttachment {return attachmentSchema.parse({id:crypto.randomUUID(),name:file.name,type:file.type,size:file.size,createdAt:new Date().toISOString()});}
 /** Downloads the original attachment and releases its temporary object URL. */
 export async function downloadTicketFile(attachment: TicketAttachment, staged?: Blob) {
-  const blob = staged ?? await getTicketFile(attachment.id); if (!blob) throw new Error("The original file is missing from your account. Upload it again, or restore a backup that includes files.");
+  const blob = staged ?? await getTicketFile(attachment.id); if (!blob) throw new Error("The original file is missing from your account. Attach it again, or restore a file that includes it.");
   const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = attachment.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 /** Reads a ticket QR code from rendered canvas pixels. */
@@ -60,31 +60,32 @@ export async function extractTicketFile(file: File,progress?:(message:string)=>v
     return { details, message: Object.keys(details).length ? "Readable QR details detected. Review before applying." : qr ? "The QR payload is not recognizable ticket data (it may be encrypted). File can still be saved; use manual entry." : "No readable QR found. Upload a clear cropped QR image, or enter the details manually." };
   } finally { bitmap.close(); }
 }
-/** Exports workspace metadata and owned originals within the backup size limit. */
-export async function exportTicketBackup(planner: import("./travel-planner").Planner) {
+/** The export file: the plans with their ticket PDFs inside. Reports how many PDFs could not be found. */
+export async function exportFile(planner: import("./travel-planner").Planner): Promise<{ text: string; missing: number }> {
+  let missing = 0;
   const attachmentFiles: { id: string; data: string }[] = []; let size = 0;
   const ids = new Set<string>();
   for (const journey of planner.journeys) for (const file of journey.attachments ?? []) {
-    if (ids.has(file.id)) continue; ids.add(file.id); const blob = await getTicketFile(file.id); if (!blob) continue;
-    size += blob.size; if (size > 50000000) throw new Error("Attachments exceed the 50 MB backup limit. Download originals separately from Ticket vault.");
+    if (ids.has(file.id)) continue; ids.add(file.id); const blob = await getTicketFile(file.id); if (!blob) { missing++; continue; }
+    size += blob.size; if (size > 50000000) throw new Error("Your ticket PDFs add up to more than 50 MB, too much for one file. Remove a few old ones first.");
     const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(blob); }); attachmentFiles.push({ id: file.id, data });
   }
-  return JSON.stringify({ ...planner, attachmentFiles });
+  return { text: JSON.stringify({ ...planner, attachmentFiles }), missing };
 }
 
-/** Validates embedded backup originals against their declared attachment metadata. */
+/** Checks the PDFs inside an export file against their declared attachment metadata. */
 export function decodeBackupFiles(value: unknown, planner: import("./travel-planner").Planner): { id: string; blob: Blob }[] {
   const embedded = (value as { attachmentFiles?: unknown }).attachmentFiles;
   if (embedded === undefined) return [];
-  if (!Array.isArray(embedded) || embedded.length > 2000) throw new Error("Invalid backup attachments.");
+  if (!Array.isArray(embedded) || embedded.length > 2000) throw new Error("The ticket PDFs in this file can’t be read.");
   const metadata = new Map(planner.journeys.flatMap(j => j.attachments ?? []).map(f => [f.id, f]));
   const ids = new Set<string>(); let total = 0;
   return embedded.map(item => {
-    if (!item || typeof item.id !== "string" || typeof item.data !== "string" || ids.has(item.id)) throw new Error("Invalid backup file.");
+    if (!item || typeof item.id !== "string" || typeof item.data !== "string" || ids.has(item.id)) throw new Error("A ticket PDF in this file can’t be read.");
     ids.add(item.id); const meta = metadata.get(item.id);
-    if (!meta || !item.data.startsWith(`data:${meta.type};base64,`)) throw new Error("Backup file does not match its metadata.");
+    if (!meta || !item.data.startsWith(`data:${meta.type};base64,`)) throw new Error("A ticket PDF in this file doesn’t match its trip.");
     const bytes = Uint8Array.from(atob(item.data.split(",")[1]), c => c.charCodeAt(0)); total += bytes.length;
-    if (bytes.length !== meta.size || total > 50000000) throw new Error("Invalid backup file size.");
+    if (bytes.length !== meta.size || total > 50000000) throw new Error("A ticket PDF in this file is damaged.");
     return { id: item.id, blob: new Blob([bytes], { type: meta.type }) };
   });
 }

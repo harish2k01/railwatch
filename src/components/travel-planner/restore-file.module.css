@@ -1,0 +1,10 @@
+.restore{display:grid;gap:16px}
+.caption{text-align:left;color:var(--rw-muted);padding-bottom:8px;overflow-wrap:anywhere}
+.table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.table th,.table td{padding:10px 8px;border-bottom:1px solid var(--rw-line);text-align:right;font-weight:500}
+.table th[scope=row]{text-align:left}
+.table thead th{color:var(--rw-muted);font-size:14px}
+.table td[data-changed]{font-weight:700}
+.warn{color:var(--rw-attention-ink);margin:0}
+.actions,.end{display:flex;flex-wrap:wrap;gap:8px}
+.actions{justify-content:space-between}

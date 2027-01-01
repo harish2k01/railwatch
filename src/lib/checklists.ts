@@ -24,9 +24,15 @@ export function isOvernight(j: Journey) {
   return Boolean((j.arrivalDate && j.arrivalDate > j.date) || (j.arrival && j.departure && j.arrival < j.departure));
 }
 
+/** How a route is written in a list: "AAA>BBB", one direction. */
+export const routeKey = (j: Pick<Journey, "from" | "to">) => `${j.from.trim()}>${j.to.trim()}`;
+
 /** Whether a list applies to a trip. */
 export function ruleMatches(rule: Checklist["rule"], j: Journey) {
   switch (rule.kind) {
+    case "manual": return false;
+    case "routine": return Boolean(j.ruleId) && rule.values.includes(j.ruleId!);
+    case "route": return rule.values.some(v => norm(v) === norm(routeKey(j)));
     case "class": return rule.values.map(norm).includes(norm(j.travelClass));
     case "train": return Boolean(j.trainNumber?.trim()) && rule.values.some(v => v.trim() === j.trainNumber!.trim());
     case "to": return rule.values.map(norm).includes(norm(j.to));
@@ -36,9 +42,12 @@ export function ruleMatches(rule: Checklist["rule"], j: Journey) {
   }
 }
 
-/** "Always", "SL, 2S", "Train 12345", "To BBB", "Overnight", "Tatkal". */
-export function ruleLabel(rule: Checklist["rule"]) {
+/** "Always", "Friday Home", "AAA → BBB", "SL, 2S", "Train 12345", "To BBB", "Overnight", "Tatkal", "When added". */
+export function ruleLabel(rule: Checklist["rule"], rules: Pick<Planner["rules"][number], "id" | "name">[] = []) {
   switch (rule.kind) {
+    case "manual": return "When added";
+    case "routine": return rule.values.map(v => rules.find(r => r.id === v)?.name).filter(Boolean).join(", ") || "Routine";
+    case "route": return rule.values.map(v => v.replace(">", " → ")).join(", ") || "Route";
     case "class": return rule.values.join(", ") || "Class";
     case "train": return `Train ${rule.values.join(", ")}`;
     case "to": return `To ${rule.values.join(", ")}`;
@@ -49,7 +58,22 @@ export function ruleLabel(rule: Checklist["rule"]) {
 }
 
 export type CheckItem = { text: string; done: boolean; skipped: boolean };
-export type CheckGroup = { name: string; items: CheckItem[] };
+/** A list on the trip; `id` is missing for the trip's own items. */
+export type CheckGroup = { id?: string; name: string; items: CheckItem[] };
+
+/** The lists on a trip: the ones that match it and the ones added by hand, less the ones left out. */
+export function listsOn(planner: Pick<Planner, "checklists">, j: Journey): Checklist[] {
+  return checklistsOf(planner).filter(l => (ruleMatches(l.rule, j) || j.checkLists?.includes(l.id)) && !j.checkListsSkipped?.includes(l.id));
+}
+
+/** Lists that can still be added to a trip. */
+export function listsToAdd(planner: Pick<Planner, "checklists">, j: Journey): Checklist[] { const on = new Set(listsOn(planner, j).map(l => l.id)); return checklistsOf(planner).filter(l => !on.has(l.id)); }
+
+const without = (list: string[] | undefined, id: string) => { const rest = (list ?? []).filter(v => v !== id); return rest.length ? rest : undefined; };
+/** Adds a list to this trip only. */
+export const addList = (j: Journey, l: Checklist): Journey => ({ ...j, checkListsSkipped: without(j.checkListsSkipped, l.id), checkLists: ruleMatches(l.rule, j) ? j.checkLists : [...(without(j.checkLists, l.id) ?? []), l.id] });
+/** Leaves a list out of this trip only. */
+export const leaveOutList = (j: Journey, l: Checklist): Journey => ({ ...j, checkLists: without(j.checkLists, l.id), checkListsSkipped: ruleMatches(l.rule, j) ? [...(without(j.checkListsSkipped, l.id) ?? []), l.id] : j.checkListsSkipped });
 
 const hasTicket = (j: Journey) => Boolean(j.attachments?.some(a => a.type === "application/pdf"));
 
@@ -58,10 +82,11 @@ const hasTicket = (j: Journey) => Boolean(j.attachments?.some(a => a.type === "a
  * An item in several lists shows once, under the first.
  */
 export function tripChecklist(planner: Pick<Planner, "checklists">, j: Journey): CheckGroup[] {
+  if (j.checkOff) return [];
   const seen = new Set<string>(), checked = new Set((j.checked ?? []).map(v => v.toLowerCase())), skipped = new Set((j.checkSkipped ?? []).map(v => v.toLowerCase()));
   const item = (text: string): CheckItem => ({ text, done: checked.has(text.toLowerCase()) || (text === TICKET_ITEM && hasTicket(j)), skipped: skipped.has(text.toLowerCase()) });
   const fresh = (t: string) => { const k = t.trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; };
-  const groups = checklistsOf(planner).filter(l => ruleMatches(l.rule, j)).map(l => ({ name: l.name, items: l.items.filter(fresh).map(t => item(t.trim())) })).filter(g => g.items.length);
+  const groups = listsOn(planner, j).map(l => ({ id: l.id, name: l.name, items: l.items.filter(fresh).map(t => item(t.trim())) })).filter(g => g.items.length);
   const extra = (j.checkExtra ?? []).filter(fresh).map(t => item(t.trim()));
   return extra.length ? [...groups, { name: "This Trip", items: extra }] : groups;
 }
@@ -77,7 +102,10 @@ export const setSkipped = (j: Journey, item: string, on: boolean): Journey => ({
 export const addTripItem = (j: Journey, item: string): Journey => item.trim() ? { ...j, checkExtra: toggle(j.checkExtra, item.trim().slice(0, 100), true) } : j;
 export const removeTripItem = (j: Journey, item: string): Journey => ({ ...j, checkExtra: toggle(j.checkExtra, item, false), checked: toggle(j.checked, item, false), checkSkipped: toggle(j.checkSkipped, item, false) });
 
-/** The checklist shows from two days before departure until the train leaves. */
+/** Whether a trip can have a checklist: planned or booked, and not over. */
+export function hasChecklist(j: Journey, today: string) { return (j.status === "booked" || j.status === "needs_booking") && j.date >= today; }
+
+/** Today brings up the checklist from two days before departure until the train leaves. */
 export function showsChecklist(j: Journey, today: string) {
   const days = daysBetween(today, j.date);
   return (j.status === "booked" || j.status === "needs_booking") && days >= 0 && days <= 2;

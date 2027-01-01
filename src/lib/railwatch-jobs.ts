@@ -74,6 +74,12 @@ export function reminderJobs(planner:Planner,now:Date,deviceIds:string[]=[]){
     if(packAt&&left.length&&packAt.getTime()>now.getTime()-3600000)for(const channel of channels){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
       const identity=JSON.stringify([`${j.id}:checklist`,j.date,kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?[planner.settings.telegramProviderId,planner.settings.telegramChatId]:""]);
       result.push({type:"checklist",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt:packAt,journeyId:j.id,message:`${left.length} ${left.length===1?"item":"items"} left on your checklist for ${j.from} to ${j.to} tomorrow: ${left.slice(0,4).join(", ")}${left.length>4?", …":""}.`,deviceId});}
+    // A second ticket for the trip that still has to be cancelled gets the same daily reminder as a cancelled trip.
+    const spare=j.archivedAt||j.date<todayIST(now)||j.status==="cancellation_needed"?[]:(j.otherTickets??[]).filter(t=>t.status==="cancellation_needed");
+    if(spare.length)for(const time of scheduledReminders(planner,{...j,status:"cancellation_needed"},now)){const dueAt=new Date(time);if(dueAt.getTime()<=now.getTime()-3600000)continue;
+      for(const channel of channels){const kind=channel.startsWith("PUSH:")?"PUSH":channel,deviceId=kind==="PUSH"?channel.slice(5):undefined;
+        const identity=JSON.stringify([`${j.id}:second`,spare.map(t=>t.id).sort(),j.date,time,kind,kind==="PUSH"?deviceId:kind==="TELEGRAM"?[planner.settings.telegramProviderId,planner.settings.telegramChatId]:""]);
+        result.push({type:"second_ticket",key:createHash("sha256").update(identity).digest("hex"),kind,dueAt,journeyId:j.id,message:`You have a second ticket from ${j.from} to ${j.to} on ${formatDay(j.date,{day:"numeric",month:"long"})}${spare[0].pnr?` (PNR ${spare[0].pnr})`:""}. Cancel the one you won't use through IRCTC.`,deviceId});}}
     if(j.archivedAt||!["needs_booking","cancellation_needed"].includes(j.status)||j.date<todayIST(now))continue;
     // A heads-up 15 minutes before the window opens (setting: bookingCountdown), unless this trip's reminders are off.
     const opensAt=countdownAt(planner,j);
@@ -92,8 +98,8 @@ export function reminderJobs(planner:Planner,now:Date,deviceIds:string[]=[]){
   }return result;
 }
 /** What a reminder is about; booking and cancellation reminders have their own Telegram text. */
-export type ReminderType="booking"|"cancellation"|"chart"|"pnr"|"tatkal"|"countdown"|"checklist";
-const REMINDER_TITLES:Record<ReminderType,string>={booking:"Booking Reminder",cancellation:"Cancellation Reminder",chart:"Chart Check",pnr:"PNR Check",tatkal:"Tatkal Backup",countdown:"Booking Opens Soon",checklist:"Checklist"};
+export type ReminderType="booking"|"cancellation"|"chart"|"pnr"|"tatkal"|"countdown"|"checklist"|"second_ticket";
+const REMINDER_TITLES:Record<ReminderType,string>={booking:"Booking Reminder",cancellation:"Cancellation Reminder",chart:"Chart Check",pnr:"PNR Check",tatkal:"Tatkal Backup",countdown:"Booking Opens Soon",checklist:"Checklist",second_ticket:"Second Ticket To Cancel"};
 /** How long finished reminder jobs are kept. */
 export const JOB_HISTORY_DAYS=90;
 /** Polls Telegram, plans and sends due reminders, and synchronizes calendars. */

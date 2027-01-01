@@ -10,3 +10,12 @@
 .add{display:flex;gap:8px}
 .add input{flex:1 1 auto;min-height:44px}
 @media(max-width:768px){.panel{padding:16px}}
+.head{display:flex;align-items:center;gap:8px}
+.group{position:relative}
+.leave{position:absolute;right:0;top:-32px;min-height:36px;border:0;background:none;color:var(--rw-muted);font-size:14px;cursor:pointer}
+.leave:hover{color:var(--rw-text)}
+.leave:focus-visible{outline:2px solid var(--rw-focus)}
+.choices{display:grid;gap:4px;border:0;margin:0;padding:0}
+.choices legend{font-weight:600;margin-bottom:4px}
+.addButton{display:flex;align-items:center;gap:6px;min-height:44px;width:max-content;border:0;background:none;color:var(--rw-brand-soft-ink);font-weight:600;cursor:pointer}
+.addButton:focus-visible{outline:2px solid var(--rw-focus)}

@@ -22,6 +22,10 @@ model AppSettings {
   routineTicketCount    Int       @default(26)
   id                    String    @id
   bookingWindowDays     Int       @default(60)
+  bookingOpensAt        String    @default("08:00")
+  tatkalDaysBefore      Int       @default(1)
+  tatkalAcAt            String    @default("10:00")
+  tatkalNonAcAt         String    @default("11:00")
   remindersEnabled      Boolean   @default(true)
   telegramEnabled       Boolean   @default(true)
   googleCalendarEnabled Boolean   @default(true)

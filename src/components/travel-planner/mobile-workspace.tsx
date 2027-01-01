@@ -96,7 +96,7 @@ export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay
   const pdf=next?.attachments?.find(file=>file.type==="application/pdf");
   const start=today||next?.date||"";
   const decisions=data.conflicts??[];
-  const warnings=data.warnings??{clashes:[],noReturn:[],waitlisted:[],bookMany:false};
+  const warnings=data.warnings??{clashes:[],noReturn:[],waitlisted:[],secondTickets:[],bookMany:false};
   const openNow=data.attention.filter(j=>j.status==="needs_booking"),cancelling=data.attention.filter(j=>j.status!=="needs_booking");
   const route=(j:Journey)=>`${stationLabel(j.from)} → ${stationLabel(j.to)} · ${formatDay(j.date,{day:"numeric",month:"short"})}`;
   const short=(d:string)=>formatDay(d,{day:"numeric",month:"short"});
@@ -105,6 +105,7 @@ export function MobileHome({data,open,view,plan,go,skip,keep,today,attach,oneWay
     ...(next&&next.status==="booked"&&!pdf?[<DoCard key="t" tone="warn" icon={<Ticket size={24} aria-hidden="true"/>} title="Attach ticket" lines={[`${stationLabel(next.from)} → ${stationLabel(next.to)} · ${short(next.date)}`,"So it’s here offline"]} open={()=>attach?attach(next):open(next)}/>]:[]),
     ...(next&&start&&showsChecklist(next,start)&&checklistLeft({checklists},next).length?[<DoCard key="pack" tone="open" icon={<ListChecks size={24} aria-hidden="true"/>} title="Before you go" lines={[`${checklistLeft({checklists},next).length} ${checklistLeft({checklists},next).length===1?"item":"items"} left`,checklistLeft({checklists},next).slice(0,2).join(", ")]} open={()=>open(next)}/>]:[]),
     ...cancelling.map(j=><DoCard key={"a"+j.id} tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title="Confirm cancellation" lines={[route(j),"Cancelled on IRCTC?"]} open={()=>open(j)}/>),
+    ...(warnings.secondTickets??[]).map(j=><DoCard key={"t"+j.id} tone="warn" icon={<Ticket size={24} aria-hidden="true"/>} title="Second ticket still to cancel" lines={[route(j)]} open={()=>open(j)}/>),
     ...warnings.clashes.map(([a,b])=><DoCard key={"x"+a.id+b.id} tone="warn" icon={<ArrowLeftRight size={24} aria-hidden="true"/>} title="Trips overlap" lines={[route(a),route(b)]} open={()=>open(a)}/>),
     ...warnings.noReturn.map(j=><DoCard key={"r"+j.id} tone="open" icon={<Repeat size={24} aria-hidden="true"/>} title="No return planned" lines={[route(j),"Nothing back within 30 days"]} open={()=>open(j)}>{oneWay&&<span className={m.doActions}><button type="button" onClick={()=>oneWay(j)}>One-Way</button></span>}</DoCard>),
     ...(warnings.bookMany&&openNow.length?[<DoCard key="book-many" tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title={`Book ${data.totals.ready} trips`} lines={[`Soonest: ${route(openNow[0])}`,"Booking windows are open"]} open={()=>go("needs_booking")}/>]:openNow.map(j=><DoCard key={"a"+j.id} tone="warn" icon={<TriangleAlert size={24} aria-hidden="true"/>} title="Book now" lines={[route(j),"Booking window is open"]} open={()=>open(j)}/>)),

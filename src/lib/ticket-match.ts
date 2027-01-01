@@ -15,7 +15,7 @@ const sameStation = (ticket: string | undefined, journey: string) => { const a =
 export function matchTicket(details: TicketDetails, journeys: Journey[]): TicketMatch {
   if (!details.date) return { kind: "check", candidates: [], reason: "No travel date was found on this ticket." };
   const sameDay = journeys.filter(j => j.date === details.date && !["cancelled", "skipped", "completed"].includes(j.status));
-  const byPnr = details.pnr ? sameDay.filter(j => j.pnr === details.pnr) : [];
+  const byPnr = details.pnr ? sameDay.filter(j => j.pnr === details.pnr || j.otherTickets?.some(t => t.pnr === details.pnr)) : [];
   if (byPnr.length === 1) return { kind: "matched", journey: byPnr[0] };
   const byRoute = sameDay.filter(j => sameStation(details.from, j.from) && sameStation(details.to, j.to));
   if (byRoute.length === 1) return { kind: "matched", journey: byRoute[0] };

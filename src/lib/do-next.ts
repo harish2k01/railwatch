@@ -33,12 +33,17 @@ export function clashes(journeys: Journey[], today: string): [Journey, Journey][
   return out;
 }
 
-/** Booked trips in the next 60 days with no trip back (B → A) within 30 days after, unless marked one-way. */
-export function missingReturns(journeys: Journey[], today: string): Journey[] {
-  const trips = upcomingActive(journeys, today), horizon = addDays(today, 60);
+/** Booked trips travelling within the booking window with no trip back (B → A) within 30 days after, unless marked one-way. */
+export function missingReturns(journeys: Journey[], today: string, windowDays: number): Journey[] {
+  const trips = upcomingActive(journeys, today), horizon = addDays(today, windowDays);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   return trips.filter(j => j.status === "booked" && !j.oneWay && j.date <= horizon && !trips.some(r =>
     r.id !== j.id && same(r.from, j.to) && same(r.to, j.from) && r.date >= j.date && r.date <= addDays(j.date, 30)));
+}
+
+/** Trips with a second ticket still to cancel. */
+export function ticketsToCancel(journeys: Journey[], today: string): Journey[] {
+  return journeys.filter(j => !j.archivedAt && j.date >= today && j.otherTickets?.some(t => t.status === "cancellation_needed")).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Booked trips still waitlisted or RAC, soonest first. */
