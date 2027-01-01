@@ -16,7 +16,7 @@ const errors=[];page.on('pageerror',error=>errors.push(error.message));
 const api=async(path,method='get',data)=>context.request[method](url+path,{headers:{Origin:url},data});
 const load=async()=>(await(await api('/api/railwatch/workspace')).json()).data;
 const ahead=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
-const trip=(id,status,n,over={})=>({id,from:'MDU',to:'MS',date:ahead(n),departure:'20:00',train:'',pnr:'',travelClass:'3A',windowDays:60,originOffset:0,status,notes:'',...over});
+const trip=(id,status,n,over={})=>({id,from:'CNB',to:'NDLS',date:ahead(n),departure:'20:00',train:'',pnr:'',travelClass:'3A',windowDays:60,originOffset:0,status,notes:'',...over});
 const shot=name=>page.screenshot({path:`build/railwatch-qa/transfer-${name}.png`,animations:'disabled'});
 const wide=async()=>expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 try{
@@ -45,7 +45,7 @@ try{
   const lists=page.getByRole('dialog',{name:'My checklists'});await lists.getByRole('button',{name:'Add a list for this route'}).click();
   await lists.getByLabel('Items, one per line').last().fill('House keys\nLunch box');await shot('lists');await lists.getByRole('button',{name:'Save'}).click();
   await expect(page.getByRole('region',{name:'Before you go'})).toContainText('House keys');
-  await page.getByRole('region',{name:'Before you go'}).getByRole('button',{name:'Leave out MDU → MS for this trip'}).click();
+  await page.getByRole('region',{name:'Before you go'}).getByRole('button',{name:'Leave out CNB → NDLS for this trip'}).click();
   await expect(page.getByRole('region',{name:'Before you go'})).not.toContainText('House keys');
   await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='two').checkListsSkipped?.length).toBe(1);
   // The second ticket, once cancelled, stops asking.

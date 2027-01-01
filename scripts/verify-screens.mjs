@@ -16,7 +16,7 @@ const api=async(path,method='get',data)=>context.request[method](url+path,{heade
 const load=async()=>(await(await api('/api/railwatch/workspace')).json()).data;
 const save=async change=>{const state=await load();change(state.planner);const done=await api('/api/railwatch/workspace','put',state);assert.equal(done.status(),200,await done.text());};
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date()),after=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),day=n=>after(today,n);
-const trip=(id,status,date,over={})=>({id,from:'MDU',to:'MS',date,departure:'20:00',train:'',pnr:'',travelClass:'SL',windowDays:60,originOffset:0,status,notes:'',...over});
+const trip=(id,status,date,over={})=>({id,from:'CNB',to:'NDLS',date,departure:'20:00',train:'',pnr:'',travelClass:'SL',windowDays:60,originOffset:0,status,notes:'',...over});
 const shot=name=>page.screenshot({path:`build/railwatch-qa/screens-${name}.png`,animations:'disabled'});
 const fits=async what=>expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),{message:what+' fits'}).toBeLessThanOrEqual(1);
 const answer=yes=>{page.removeAllListeners('dialog');let asked=0;page.on('dialog',d=>{asked++;void(yes?d.accept():d.dismiss());});return()=>asked;};
@@ -37,11 +37,11 @@ try{
   // Next month holds one of each calendar event.
   const first=new Date(`${today.slice(0,7)}-01T00:00:00Z`);first.setUTCMonth(first.getUTCMonth()+1);const month=n=>`${first.toISOString().slice(0,7)}-${String(n).padStart(2,'0')}`;
   await save(p=>{p.journeys=[
-    trip('next','booked',day(1),{trainNumber:'12632',coach:'B2',seat:'42',berth:'LOWER',departure:'04:22',departureConfirmed:true,pnr:'1234567890',ticketStatus:'CNF'}),
-    trip('wait','booked',day(6),{from:'MS',to:'MDU',ticketStatus:'WL',currentStatus:'WL 4',pnr:'1234567891'}),trip('cancel','cancellation_needed',day(8)),trip('book','needs_booking',day(20)),trip('later','needs_booking',day(75)),trip('gone','completed',day(-40),{fare:{total:520}}),
+    trip('next','booked',day(1),{trainNumber:'12342',coach:'B2',seat:'42',berth:'LOWER',departure:'04:22',departureConfirmed:true,pnr:'1234567890',ticketStatus:'CNF'}),
+    trip('wait','booked',day(6),{from:'NDLS',to:'CNB',ticketStatus:'WL',currentStatus:'WL 4',pnr:'1234567891'}),trip('cancel','cancellation_needed',day(8)),trip('book','needs_booking',day(20)),trip('later','needs_booking',day(75)),trip('gone','completed',day(-40),{fare:{total:520}}),
     trip('cal-planned','needs_booking',month(10),{from:'PLN',to:'PLE'}),trip('cal-booked','booked',month(11),{from:'BKG',to:'BKE'}),trip('cal-cancel','cancellation_needed',month(12),{from:'CXL',to:'CXE'}),trip('cal-opens','needs_booking',after(month(15),60),{from:'OPN',to:'OPE'})];
     p.holidays=[{id:'off',name:'Calendar holiday',date:month(14),type:'company'}];
-    p.rules=[{id:'rule',name:'Weekend home',from:'MDU',to:'MS',start:day(140),end:null,weekdays:[5],intervalWeeks:1,recurrence:{frequency:'weekly',interval:1,monthlyPattern:'date',dayOfMonth:1,ordinal:1,weekday:5},paused:false,excludedDates:[],departure:'20:00',returnDeparture:'20:00',returnAfterDays:null,returnTrain:'',returnOriginOffset:0,train:'',travelClass:'',originOffset:0,windowDays:60}];});
+    p.rules=[{id:'rule',name:'Weekend home',from:'CNB',to:'NDLS',start:day(140),end:null,weekdays:[5],intervalWeeks:1,recurrence:{frequency:'weekly',interval:1,monthlyPattern:'date',dayOfMonth:1,ordinal:1,weekday:5},paused:false,excludedDates:[],departure:'20:00',returnDeparture:'20:00',returnAfterDays:null,returnTrain:'',returnOriginOffset:0,train:'',travelClass:'',originOffset:0,windowDays:60}];});
   for(const theme of ['light','dark']){
     await save(p=>{p.settings.theme=theme;});
     for(const width of [320,390,820,1280]){
@@ -57,7 +57,7 @@ try{
 
   // Today: the next trip shows what its ticket knows, and the list starts at the top of what needs doing.
   await page.setViewportSize({width:390,height:844});await page.goto(url+'/');
-  const pass=page.getByRole('region',{name:'Next trip',exact:true});for(const text of ['Confirmed','04:22','B2','42 Lower','12632'])await expect(pass).toContainText(text);
+  const pass=page.getByRole('region',{name:'Next trip',exact:true});for(const text of ['Confirmed','04:22','B2','42 Lower','12342'])await expect(pass).toContainText(text);
   const todo=page.getByRole('region',{name:'Do next',exact:true});await expect(todo).toContainText('WL 4');
   await todo.getByRole('article').filter({hasText:'Cancel ticket'}).first().getByRole('button',{name:'Cancel ticket'}).click();await expect(page).toHaveURL(/journey=cancel/);
   // Cancelled by mistake: Undo puts it back.
@@ -65,7 +65,7 @@ try{
   await page.getByRole('button',{name:'Back',exact:true}).click();await expect(page.getByRole('heading',{level:1,name:'Today'})).toBeVisible();
 
   // Trip page: a pasted SMS updates the status; unsaved edits ask first; back returns to the same place.
-  await page.goto(url+'/trips');await open('Chennai Egmore → Madurai').first().waitFor();await page.evaluate(()=>window.scrollTo(0,150));await open('Chennai Egmore → Madurai').first().click();
+  await page.goto(url+'/trips');await open('New Delhi → Kanpur').first().waitFor();await page.evaluate(()=>window.scrollTo(0,150));await open('New Delhi → Kanpur').first().click();
   await page.getByRole('button',{name:'Update ticket status',exact:true}).click();await page.getByLabel('Ticket status',{exact:true}).fill('nonsense');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('alert').first()).toContainText('Type a status like');
   await page.getByLabel('Ticket status',{exact:true}).fill('RAC 2');await page.getByRole('button',{name:'Save',exact:true}).click();await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='wait').currentStatus).toBe('RAC 2');
   await page.getByRole('button',{name:'Edit',exact:true}).click();const form=page.getByRole('dialog');await form.locator('details:has(textarea[name=notes])').evaluate(el=>{el.open=true;});await form.getByLabel('Notes',{exact:true}).fill('Window side');

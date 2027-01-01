@@ -22,7 +22,7 @@ The mark is a signal lamp: a solid signal head with a lit top lens, a dimmed low
 node scripts/generate-icons.mjs
 ```
 
-The theme colour in `src/app/manifest.ts` and `src/app/layout.tsx`, `public/offline.html` and the email template in `src/lib/message-templates.ts` use the same palette.
+The theme colour in `src/app/manifest.ts` and `src/app/layout.tsx` and `public/offline.html` use the same palette.
 
 ## Copy
 
