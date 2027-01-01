@@ -53,7 +53,7 @@ export function PnrStatus({ journey: j, saved, start: startNow = false }: { jour
     if (!await ask(`Indian Railways shows every passenger on this ticket cancelled. Mark ${j.from} → ${j.to} cancelled?`, { confirmLabel: "Mark cancelled", danger: true })) return;
     setBusy(true); setError("");
     try { saved((await call<{ journey: Journey }>({ action: "cancel" })).journey); }
-    catch (e) { setError(e instanceof Error ? e.message : "Could not update this journey."); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not update this trip."); }
     finally { setBusy(false); }
   }
   return <section className={u.card} aria-label="PNR status">

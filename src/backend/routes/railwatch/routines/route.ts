@@ -11,11 +11,11 @@ export async function POST(request:Request){try{
   const today=todayIST(),existing=current.planner.rules.find(r=>r.id===input.id);
   if(input.action==="preview"){
     const original=current.planner.rules.find(rule=>rule.id===input.rule?.id);
-    if((original||input.baseRule)&&(!original||!input.baseRule||JSON.stringify(ruleSchema.parse(original))!==JSON.stringify(input.baseRule)))throw new ApiError(409,"This routine changed in another session. Reopen the latest routine before reviewing.","VERSION_CONFLICT");
+    if((original||input.baseRule)&&(!original||!input.baseRule||JSON.stringify(ruleSchema.parse(original))!==JSON.stringify(input.baseRule)))throw new ApiError(409,"This regular trip changed somewhere else. Open it again first.","VERSION_CONFLICT");
   }
   let next=current.planner;
-  if(input.action==="save"||input.action==="preview"){if(!input.rule)throw new ApiError(400,"Choose a valid routine.","INVALID_ROUTINE");try{next=saveLinkedRule(next,input.rule,today);}catch(e){throw new ApiError(400,e instanceof Error?e.message:"Choose a valid routine.","INVALID_ROUTINE");}if(input.action==="preview")return jsonData({revision:current.revision,...previewRoutineChange(current.planner,next,input.rule.id,today)});}
-  else {if(!existing)throw new ApiError(404,"Routine not found.","NOT_FOUND");if(input.action==="remove")next=removeRule(next,existing.id,today);else next=saveRule(next,{...existing,paused:input.action==="pause"},today);}
+  if(input.action==="save"||input.action==="preview"){if(!input.rule)throw new ApiError(400,"Choose a regular trip.","INVALID_ROUTINE");try{next=saveLinkedRule(next,input.rule,today);}catch(e){throw new ApiError(400,e instanceof Error?e.message:"Choose a valid routine.","INVALID_ROUTINE");}if(input.action==="preview")return jsonData({revision:current.revision,...previewRoutineChange(current.planner,next,input.rule.id,today)});}
+  else {if(!existing)throw new ApiError(404,"Regular trip not found.","NOT_FOUND");if(input.action==="remove")next=removeRule(next,existing.id,today);else next=saveRule(next,{...existing,paused:input.action==="pause"},today);}
   const saved=await saveWorkspace(next,current.revision,current.planner);
   return jsonData({...saved,planner:{...saved.planner,journeys:[]},partial:true});
 }catch(e){return routeError(e,request);}}

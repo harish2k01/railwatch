@@ -14,7 +14,7 @@ export async function GET(request:Request) {
     return jsonData({system:await systemHealth(),health:await reminderHealth(),jobs:jobs.slice(0,25).map(({payload,...job})=>{
       // Only the generated reminder text identifies its route/date, never the raw payload.
       const details=payload?JSON.parse(decryptSecret(payload)!):{};
-      return {...job,message:typeof details.message==="string"?details.message.slice(0,512):"Journey reference unavailable."};
+      return {...job,message:typeof details.message==="string"?details.message.slice(0,512):"Trip not available."};
     }),nextCursor:jobs.length>25?jobs[24].id:null});
   }catch(error){return routeError(error,request);}
 }

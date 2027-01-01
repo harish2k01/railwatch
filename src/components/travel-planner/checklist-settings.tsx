@@ -9,7 +9,7 @@ import s from "./planner.module.css";
 import c from "./trip-checklist.module.css";
 
 const KINDS: { kind: ChecklistKind; label: string; values?: string }[] = [
-  { kind: "always", label: "Every trip" }, { kind: "routine", label: "Trips from a routine" }, { kind: "route", label: "Trips on a route" }, { kind: "class", label: "Class", values: "Classes, e.g. SL, 3A" }, { kind: "train", label: "Train", values: "Train numbers, e.g. 12345" },
+  { kind: "always", label: "Every trip" }, { kind: "routine", label: "Trips from a regular trip" }, { kind: "route", label: "Trips on a route" }, { kind: "class", label: "Class", values: "Classes, e.g. SL, 3A" }, { kind: "train", label: "Train", values: "Train numbers, e.g. 12345" },
   { kind: "to", label: "Destination", values: "Station codes, e.g. MAS" }, { kind: "overnight", label: "Overnight trips" }, { kind: "tatkal", label: "Tatkal trips" }, { kind: "manual", label: "Only trips I add it to" },
 ];
 const split = (v: string) => v.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
@@ -41,14 +41,14 @@ export function ChecklistSettings({ planner, commit, trip, done }: { planner: Pl
         {kind.values && <Field label={kind.values}><input defaultValue={l.rule.values.join(", ")} onChange={e => edit(i, { rule: { ...l.rule, values: split(e.target.value).slice(0, 50) } })} /></Field>}
         {l.rule.kind === "route" && <><Field label="From"><StationInput name={`from-${l.id}`} maxLength={80} value={from} onChange={e => edit(i, { rule: { kind: "route", values: [`${e.target.value}>${to}`] } })} /></Field><Field label="To"><StationInput name={`to-${l.id}`} maxLength={80} value={to} onChange={e => edit(i, { rule: { kind: "route", values: [`${from}>${e.target.value}`] } })} /></Field></>}
       </div>
-      {l.rule.kind === "routine" && (planner.rules.length ? <fieldset className={c.choices}><legend>Routines</legend>{planner.rules.map(r => <label key={r.id} className={s.check}><input type="checkbox" checked={l.rule.values.includes(r.id)} onChange={e => edit(i, { rule: { kind: "routine", values: e.target.checked ? [...l.rule.values, r.id] : l.rule.values.filter(v => v !== r.id) } })} />{r.name}</label>)}</fieldset> : <p className={s.help}>You have no routines yet. Use “Trips on a route” instead.</p>)}
+      {l.rule.kind === "routine" && (planner.rules.length ? <fieldset className={c.choices}><legend>Regular trips</legend>{planner.rules.map(r => <label key={r.id} className={s.check}><input type="checkbox" checked={l.rule.values.includes(r.id)} onChange={e => edit(i, { rule: { kind: "routine", values: e.target.checked ? [...l.rule.values, r.id] : l.rule.values.filter(v => v !== r.id) } })} />{r.name}</label>)}</fieldset> : <p className={s.help}>You have no regular trips yet. Use “Trips on a route” instead.</p>)}
       <Field label="Items, one per line"><textarea rows={Math.max(3, l.items.length + 1)} value={l.items.join("\n")} onChange={e => edit(i, { items: e.target.value.split("\n") })} /></Field>
-      <button type="button" className={s.textButton} onClick={() => setLists(ls => ls.filter((_, k) => k !== i))}><Trash2 size={15} aria-hidden="true" />Delete List</button>
+      <button type="button" className={s.textButton} onClick={() => setLists(ls => ls.filter((_, k) => k !== i))}><Trash2 size={15} aria-hidden="true" />Delete list</button>
     </fieldset>; })}
-    <button type="button" className={s.secondary} disabled={lists.length >= 50} onClick={() => setLists(ls => [...ls, fresh()])}><Plus size={15} aria-hidden="true" />{routine ? `Add a List For ${routine.name}` : trip ? "Add a List For This Route" : "Add a List"}</button>
+    <button type="button" className={s.secondary} disabled={lists.length >= 50} onClick={() => setLists(ls => [...ls, fresh()])}><Plus size={15} aria-hidden="true" />{routine ? `Add a list for ${routine.name}` : trip ? "Add a list for This Route" : "Add a list"}</button>
     <label className={s.check}><input type="checkbox" checked={nudge} onChange={e => setNudge(e.target.checked)} />Remind me at 20:00 the evening before a booked trip while items are still open</label>
     <p className={s.help}>“Ticket saved offline” ticks itself once a ticket is attached.</p>
     {problem && <p role="alert">{problem}</p>}
-    <div className={s.settingsActions}><button type="button" className={s.primary} disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save Checklists"}</button></div>
+    <div className={s.settingsActions}><button type="button" className={s.primary} disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button></div>
   </div>;
 }

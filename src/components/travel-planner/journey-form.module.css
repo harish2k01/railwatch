@@ -1,12 +1,9 @@
 .form.form{gap:19px;padding:23px}
-.intent{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--soft);width:max-content;max-width:100%}
-.intent button{background:transparent;border:0;color:var(--muted);padding:7px 11px;min-height:34px;font-size:12px;border-radius:6px;white-space:nowrap}
-.intent button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 .route{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);align-items:end;gap:9px;min-width:0}
 .swap{display:grid;place-items:center;background:transparent;border:0;color:var(--accent);padding:8px 0;margin-bottom:3px;min-height:36px}
 .booking{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
-.opening{display:flex;gap:9px;align-items:center;background:var(--soft);padding:10px 12px;border-radius:8px;font-size:12px;color:var(--muted)}
-.opening svg{flex-shrink:0}.opening b{font-weight:600;color:var(--ink)}
+.opening{font-size:16px;color:var(--ink);line-height:1.5}.opening b{font-weight:700}.opening small{display:block;font-size:14px;color:var(--rw-muted)}
+.fill{min-height:44px;width:100%;cursor:pointer}.fill:focus-within{outline:2px solid var(--rw-brand)}
 .optional{border-top:1px solid var(--line);padding-top:14px;min-width:0}
 .optional>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;font-size:13px;cursor:pointer;min-height:30px}
 .optional>summary::after{content:"+";font-size:17px;color:var(--accent)}
@@ -20,7 +17,7 @@
 .scheduleControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .scheduleControls button{font-size:12px}
 
-@media(max-width:600px){.form.form{padding:20px 18px;gap:20px}.route{grid-template-columns:minmax(0,1fr) 30px}.route>div:last-child{grid-column:1;grid-row:2}.swap{grid-column:2;grid-row:1/3;transform:rotate(90deg);align-self:center}.intent button{min-height:40px}.booking{font-size:12px}.optional>summary{min-height:40px}.opening{align-items:flex-start;line-height:1.6}.form input:not([type=checkbox]),.form select,.form textarea{font-size:16px}.form>footer{padding-bottom:env(safe-area-inset-bottom)}}
+@media(max-width:600px){.form.form{padding:20px 18px;gap:20px}.route{grid-template-columns:minmax(0,1fr) 30px}.route>div:last-child{grid-column:1;grid-row:2}.swap{grid-column:2;grid-row:1/3;transform:rotate(90deg);align-self:center}.booking{font-size:12px}.optional>summary{min-height:40px}.form input:not([type=checkbox]),.form select,.form textarea{font-size:16px}.form>footer{padding-bottom:env(safe-area-inset-bottom)}}
 
 .footer.footer{justify-content:flex-end}
 
@@ -28,41 +25,18 @@
 .returnTrip{display:grid;gap:10px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:600}
 .check input{width:18px;height:18px;accent-color:var(--rw-brand)}
-.next{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:var(--rw-surface-2);border:1px solid var(--rw-line)}
-.next h3{font-size:14px;font-weight:700}
-.next ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px}
-.clash{padding:10px 12px;border-radius:10px;background:var(--rw-attention-bg);color:var(--rw-attention-ink);font-size:13px}
-.clash ul{margin-top:4px}
 
 /* New journey as on the canvas board: two panes, segmented type, inline return, dotted preview. */
-.split{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,2fr);column-gap:0;align-items:start}
-.split>*{grid-column:1;padding-right:28px}
-.split>.next{grid-column:2;grid-row:1 / span 40;align-self:stretch;margin:-24px -24px -24px 0;padding:28px;background:var(--rw-surface-2);border-left:1px solid var(--rw-line);border-radius:0}
-.intent{padding:4px;gap:4px;border-radius:12px;background:var(--rw-ground);border:1px solid var(--rw-line)}
 .returnTrip{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px;font-size:14px;font-weight:600}
 .returnRoute{color:var(--rw-muted);font-weight:500}
 .returnDate{min-height:40px;max-width:180px}
-.next{gap:18px}
-.next h3{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--rw-muted)}
-.next ol{list-style:none;margin:0;padding:0;display:grid;gap:16px}
-.next li{display:grid;grid-template-columns:10px 1fr;column-gap:12px}
-.next li::before{content:"";width:10px;height:10px;margin-top:5px;border-radius:999px;grid-row:1 / span 2}
-.next li[data-tone=open]::before{background:var(--rw-open)}
-.next li[data-tone=brand]::before{background:var(--rw-brand)}
-.next li[data-tone=booked]::before{background:var(--rw-booked)}
-.next li b{font-size:14px}
-.next li small{font-size:13px;color:var(--rw-muted)}
-.noClash{padding:14px;border-radius:12px;background:var(--rw-booked-bg);color:var(--rw-booked-ink);font-size:13px}
-@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}.split>*{padding-right:0}.split>.next{grid-column:1;grid-row:auto;margin:0;border-left:0;border-radius:12px}}
 
 /* Phones (canvas NewJourneyMobile.dc.html): one column, pill quota, blue opening box, pinned save. */
 @media(max-width:768px){
   .form.form{padding:8px 16px 0;gap:16px}
-  .intent{padding:4px;border-radius:12px;background:var(--rw-surface)}
-  .intent button{min-height:44px;border:0;font-size:13px}
   .form input:not([type=checkbox]),.form select{min-height:48px;border-radius:10px}
-  .next{padding:14px;border-radius:12px;background:var(--rw-open-bg);color:var(--rw-open-ink);font-size:13px}
   .form>footer{position:sticky;bottom:0;margin:0 -16px;padding:12px 16px calc(20px + env(safe-area-inset-bottom));background:var(--rw-surface-2);border-top:1px solid var(--rw-line)}
   .form>footer button[type=submit]{flex:1;width:100%;min-height:50px;border-radius:12px;font-size:15px;font-weight:700}
 }
-.next,.next ol{align-content:start}
+.trio.trio{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+@media(max-width:768px){.footer.footer button{flex:1;min-height:50px}.trio.trio{grid-template-columns:1fr 1fr}.trio.trio:has(>:nth-child(3):last-child)>:last-child{grid-column:1/-1}}

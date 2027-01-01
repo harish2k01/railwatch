@@ -332,3 +332,5 @@
   .navItem,.navActive{transition:background-color .16s ease,color .16s ease}
 }
 @keyframes vaultIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.modalHead>.modalTools{flex:none}
+.scheduleRow.scheduleRow{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 44px}.scheduleRow.scheduleRow button[aria-label^=Remove]{grid-column:auto;min-height:44px;padding:0;border-color:transparent;background:none;justify-content:center}

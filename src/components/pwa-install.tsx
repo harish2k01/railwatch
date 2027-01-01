@@ -2,6 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Modal } from "./travel-planner/form-ui";
 import s from "./travel-planner/planner.module.css";
+import u from "./travel-planner/ui.module.css";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -15,11 +16,14 @@ function subscribeInstalled(update: () => void) {
 /** Reads installed display mode on compatible browsers, including iOS standalone mode. */
 function installedSnapshot() { return window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone); }
 
+/** True when RailWatch is open as an installed app. */
+export const useInstalled = () => useSyncExternalStore(subscribeInstalled, installedSnapshot, () => false);
+
 /** Registers an offline-only worker and exposes browser-supported installation guidance. */
 export function PwaInstall() {
   const [prompt, setPrompt] = useState<InstallEvent>();
   const [help, setHelp] = useState(false);
-  const installed = useSyncExternalStore(subscribeInstalled, installedSnapshot, () => false);
+  const installed = useInstalled();
   useEffect(() => {
     if ("serviceWorker" in navigator && window.isSecureContext) {
       void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => undefined);
@@ -37,5 +41,5 @@ export function PwaInstall() {
     try { await prompt.prompt(); await prompt.userChoice; } finally { setPrompt(undefined); }
   }
   if (installed) return null;
-  return <><button type="button" className={s.textButton} onClick={() => void install()}>Install RailWatch</button>{help && <Modal title="Install RailWatch" close={() => setHelp(false)}><div className={s.form}><p>Add RailWatch to your home screen to open it in its own app window.</p><p><b>iPhone or iPad:</b> Open in Safari, tap Share, then Add to Home Screen.</p><p><b>Android:</b> Open in Chrome and select Install app or Add to Home screen from its menu.</p><p className={s.help}>Installation needs HTTPS (or localhost for development). Journeys and tickets need a connection to your RailWatch server. Enable device notifications separately in User Settings &gt; Connections.</p></div></Modal>}</>;
+  return <><button type="button" className={u.btn} onClick={() => void install()}>Install RailWatch</button>{help && <Modal title="Install RailWatch" close={() => setHelp(false)}><div className={s.form}><p>Add RailWatch to your home screen to open it in its own app window.</p><p><b>iPhone or iPad:</b> Open in Safari, tap Share, then Add to Home Screen.</p><p><b>Android:</b> Open in Chrome and select Install app or Add to Home screen from its menu.</p><p className={s.help}>Installation needs HTTPS (or localhost for development). Journeys and tickets need a connection to your RailWatch server. Enable device notifications separately in User Settings &gt; Connections.</p></div></Modal>}</>;
 }
