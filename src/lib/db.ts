@@ -14,6 +14,8 @@ export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     adapter,
+    // Wait for a free connection while the scheduler or another page is busy; the default is 2 seconds.
+    transactionOptions: { maxWait: 10_000 },
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 

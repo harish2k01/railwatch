@@ -1,4 +1,5 @@
 import { effectiveTicketStatus } from "./pnr-status";
+import { tripSpend } from "./second-ticket";
 import { addDays, daysBetween, weekday, type Journey } from "./travel-planner";
 
 /*
@@ -61,7 +62,7 @@ function mostCommon<T>(list: T[]): T | undefined {
 export function yearStats(journeys: Journey[], year: number, today: string): YearStats {
   const y = String(year);
   const trips = journeys.filter(j => j.date.startsWith(y) && j.date <= today && travelled.has(j.status));
-  const spent = journeys.filter(j => j.date.startsWith(y) && j.fare && j.status !== "skipped").reduce((a, j) => a + j.fare!.total - (j.fare!.refund ?? 0), 0);
+  const spent = journeys.filter(j => j.date.startsWith(y) && j.status !== "skipped").reduce((a, j) => a + tripSpend(j), 0);
   const routes = new Map<string, Journey[]>();
   for (const j of trips) { const key = [j.from, j.to].sort().join("|"); routes.set(key, [...(routes.get(key) ?? []), j]); }
   const top = [...routes.entries()].sort((a, b) => b[1].length - a[1].length)[0];

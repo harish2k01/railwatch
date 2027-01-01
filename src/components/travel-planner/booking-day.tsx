@@ -29,7 +29,7 @@ export function BookingDay({ journey: j, routine, booked, retryTatkal, skip, fai
   const ITEMS = j.bookingType === "tatkal" ? TATKAL_ITEMS : NORMAL_ITEMS;
   const toggle = (i: number) => { const next = ITEMS.map((_, k) => k === i ? !ticked[k] : Boolean(ticked[k])); setChecks(next); try { localStorage.setItem(key(j.id), JSON.stringify(next)); } catch { /* device only */ } };
   const left = countdown(opens.getTime() - now), from = useStationName(j.from), to = useStationName(j.to);
-  // The Tatkal opening for the same trip: the day before travel, 10:00 (AC) or 11:00 (non-AC).
+  // The Tatkal opening for the same trip: the days and times in Settings.
   const tatkal = { ...j, bookingType: "tatkal" as const, tatkalClass: j.tatkalClass ?? "ac", trainOriginDate: j.trainOriginDate ?? j.date };
   async function markBooked() {
     let ticket: TicketAttachment | undefined;

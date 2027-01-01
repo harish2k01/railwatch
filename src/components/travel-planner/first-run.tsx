@@ -39,7 +39,7 @@ export function FirstRun({ planner, empty, onClose, saveRoutine, importHolidays,
   if (!open) return null;
   const close = () => { dismiss(); setClosed(true); onClose?.(); };
   const today = todayIST(), first = going.length ? nextOn(going, today) : "";
-  const preview = first ? { date: first, windowDays: planner.settings.bookingWindowDays, originOffset: 0 } : undefined;
+  const preview = first ? { date: first, windowDays: planner.settings.bookingWindowDays, originOffset: 0, bookingRules: planner.settings.bookingRules } : undefined;
   const steps = ["Regular trip", "Holidays and leave", "Reminders", "Install app"];
   async function continueTrip() {
     if (!going.length && !back.length) { setStep(1); return; }

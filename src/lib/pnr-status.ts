@@ -147,21 +147,21 @@ export function pnrNudgeTimes(j: PnrJourney, today: string): Date[] {
   return [5, 4, 3, 2, 1, 0].map(day).filter(d => d >= today).map(d => new Date(`${d}T09:00:00+05:30`)).filter(at => at.getTime() < leaves);
 }
 
-/** Whether a class books Tatkal at 10:00 (AC) rather than 11:00: the ticket's Tatkal class, else the travel class. */
+/** Whether a class books Tatkal at the AC time rather than the non-AC one: the ticket's Tatkal class, else the travel class. */
 export function isAcClass(j: Pick<Journey, "tatkalClass" | "travelClass">) {
   if (j.tatkalClass) return j.tatkalClass !== "non_ac";
   return !["SL", "2S", "FC", "UR", "GN"].includes(j.travelClass.toUpperCase().replace(/\s/g, ""));
 }
 
 /**
- * A backup chance for a booked normal-quota trip still waitlisted or RAC: Tatkal for the same train opens the day
- * before it starts, at 10:00 (AC) or 11:00 (non-AC). Reminds 15 minutes before it opens.
+ * A backup chance for a booked normal-quota trip still waitlisted or RAC: Tatkal for the same train opens
+ * before it starts, on the day and at the times in Settings. Reminds 15 minutes before it opens.
  */
-export function tatkalBackupAt(j: PnrJourney & Pick<Journey, "bookingType" | "tatkalClass" | "travelClass" | "trainOriginDate">): Date | undefined {
+export function tatkalBackupAt(j: PnrJourney & Pick<Journey, "bookingType" | "tatkalClass" | "travelClass" | "trainOriginDate" | "bookingRules">): Date | undefined {
   if (j.status !== "booked" || j.bookingType === "tatkal") return undefined;
   const status = effectiveTicketStatus(j);
   if (status !== "WL" && status !== "RAC") return undefined;
-  const start = j.trainOriginDate ?? j.date;
-  const day = new Date(new Date(`${start}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
-  return new Date(new Date(`${day}T${isAcClass(j) ? "10:00" : "11:00"}:00+05:30`).getTime() - 15 * 60_000);
+  const start = j.trainOriginDate ?? j.date, rules = j.bookingRules ?? { tatkalDaysBefore: 1, tatkalAcAt: "10:00", tatkalNonAcAt: "11:00" };
+  const day = new Date(new Date(`${start}T00:00:00Z`).getTime() - rules.tatkalDaysBefore * 86_400_000).toISOString().slice(0, 10);
+  return new Date(new Date(`${day}T${isAcClass(j) ? rules.tatkalAcAt : rules.tatkalNonAcAt}:00+05:30`).getTime() - 15 * 60_000);
 }

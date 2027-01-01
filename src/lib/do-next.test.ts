@@ -22,12 +22,12 @@ describe("clashes", () => {
 
 describe("missing returns", () => {
   it("flags a booked trip with no way back within 30 days", () => {
-    expect(missingReturns([trip("a")], today).map(j => j.id)).toEqual(["a"]);
-    expect(missingReturns([trip("a"), trip("r", { from: "bbb", to: "AAA", date: "2027-02-09", status: "needs_booking" })], today)).toEqual([]);
-    expect(missingReturns([trip("a"), trip("r", { from: "BBB", to: "AAA", date: "2027-02-10", status: "needs_booking" })], today).map(j => j.id)).toEqual(["a"]);
+    expect(missingReturns([trip("a")], today, 60).map(j => j.id)).toEqual(["a"]);
+    expect(missingReturns([trip("a"), trip("r", { from: "bbb", to: "AAA", date: "2027-02-09", status: "needs_booking" })], today, 60)).toEqual([]);
+    expect(missingReturns([trip("a"), trip("r", { from: "BBB", to: "AAA", date: "2027-02-10", status: "needs_booking" })], today, 60).map(j => j.id)).toEqual(["a"]);
   });
   it("skips one-way, unbooked and far-off trips", () => {
-    expect(missingReturns([trip("a", { oneWay: true }), trip("b", { status: "needs_booking" }), trip("c", { date: "2027-03-03" })], today)).toEqual([]);
+    expect(missingReturns([trip("a", { oneWay: true }), trip("b", { status: "needs_booking" }), trip("c", { date: "2027-03-03" })], today, 60)).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTripItem, checklistLeft, checklistNudgeAt, DEFAULT_CHECKLISTS, isOvernight, removeTripItem, ruleLabel, ruleMatches, setChecked, setSkipped, showsChecklist, TICKET_ITEM, tripChecklist, type Checklist } from "./checklists";
+import { addList, addTripItem, checklistLeft, checklistNudgeAt, DEFAULT_CHECKLISTS, hasChecklist, isOvernight, leaveOutList, listsToAdd, removeTripItem, ruleLabel, ruleMatches, setChecked, setSkipped, showsChecklist, TICKET_ITEM, tripChecklist, type Checklist } from "./checklists";
 import { reminderJobs } from "./railwatch-jobs";
 import { EMPTY_PLANNER, migratePlanner, type Journey } from "./travel-planner";
 
@@ -66,5 +66,30 @@ describe("checklist reminder", () => {
     expect(reminderJobs({ ...planner, journeys: [done] }, now,["phone"]).some(j => j.type === "checklist")).toBe(false);
     expect(reminderJobs({ ...planner, journeys: [trip()], settings: { ...planner.settings, checklistNudge: false } }, now,["phone"]).some(j => j.type === "checklist")).toBe(false);
     expect(reminderJobs({ ...planner, journeys: [trip({ status: "needs_booking" })] }, now,["phone"]).some(j => j.type === "checklist")).toBe(false);
+  });
+});
+
+describe("lists on one trip", () => {
+  const friday = { id: "friday", name: "Friday", items: ["Laptop"], rule: { kind: "routine" as const, values: ["r1"] } }, route = { id: "route", name: "Keys", items: ["Keys"], rule: { kind: "route" as const, values: ["aaa>bbb"] } }, trek = { id: "trek", name: "Trek", items: ["Boots"], rule: { kind: "manual" as const, values: [] } };
+  const plans = { checklists: [lists[0], friday, route, trek] }, names = (j: Journey) => tripChecklist(plans, j).map(g => g.name);
+  it("follow the routine or the route, one way", () => {
+    expect(names(trip({ ruleId: "r1" }))).toEqual(["Every Trip", "Friday", "Keys"]);
+    expect(names(trip({ from: "BBB", to: "AAA" }))).toEqual(["Every Trip"]);
+    expect(ruleLabel(friday.rule, [{ id: "r1", name: "Friday Home" }])).toBe("Friday Home");
+    expect(ruleLabel(route.rule)).toBe("aaa → bbb");
+  });
+  it("can be added, left out and put back for that trip", () => {
+    const added = addList(trip(), trek); expect(names(added)).toEqual(["Every Trip", "Keys", "Trek"]);
+    expect(names(leaveOutList(added, trek))).toEqual(["Every Trip", "Keys"]);
+    const without = leaveOutList(trip(), lists[0]); expect(names(without)).toEqual(["Keys"]);
+    expect(listsToAdd(plans, without).map(l => l.id)).toEqual(["every", "friday", "trek"]);
+    expect(names(addList(without, lists[0]))).toEqual(["Every Trip", "Keys"]);
+  });
+  it("can be skipped altogether, which also stops the reminder", () => {
+    expect(tripChecklist(plans, trip({ checkOff: true, checkExtra: ["Snacks"] }))).toEqual([]);
+    expect(checklistLeft(plans, trip({ checkOff: true }))).toEqual([]);
+  });
+  it("are on any trip still to come, not only the next one", () => {
+    expect(hasChecklist(trip(), "2026-11-01")).toBe(true); expect(hasChecklist(trip(), "2027-01-11")).toBe(false); expect(hasChecklist(trip({ status: "cancelled" }), "2026-11-01")).toBe(false);
   });
 });

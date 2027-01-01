@@ -1,0 +1,10 @@
+.panel{display:grid;gap:12px;border:1px solid var(--rw-line);border-radius:16px;padding:20px;background:var(--rw-surface)}
+.panel h3{margin:0;font-size:16px;font-weight:700}
+.ticket{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.ticket+.ticket{border-top:1px solid var(--rw-line);padding-top:12px}
+.text{display:grid;gap:2px;flex:1 1 200px;min-width:0}
+.text small{color:var(--rw-muted);font-size:14px;overflow-wrap:anywhere}
+.pill{border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;background:var(--rw-booked-bg);color:var(--rw-booked-ink)}
+.ticket[data-status=cancellation_needed] .pill{color:var(--rw-cancel-ink);background:var(--rw-cancel-bg)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+@media(max-width:768px){.panel{padding:16px}}

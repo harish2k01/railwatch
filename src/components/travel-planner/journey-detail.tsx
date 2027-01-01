@@ -16,7 +16,9 @@ import s from "./planner.module.css";
 import d from "./journey-detail.module.css";
 import { PnrStatus } from "./pnr-status";
 import { TripChecklist } from "./trip-checklist";
-import { showsChecklist, type Checklist } from "@/lib/checklists";
+import { hasChecklist, type Checklist } from "@/lib/checklists";
+import { mainFiles, markOtherTicket, removeOtherTicket, travelOnOther } from "@/lib/second-ticket";
+import { OtherTickets } from "./other-tickets";
 
 /** Resolves a station code to its directory name, once the directory has loaded. */
 export function useStationName(code: string) {
@@ -28,8 +30,8 @@ export function useStationName(code: string) {
 /** Read-first journey panel (plan 2.2): stages, ticket, details, reminders and notes; edits sit behind ⋯. */
 const PILL: Record<Journey["status"], string> = { needs_booking: "Planned", booked: "Booked", skipped: "Skipped", cancellation_needed: "To cancel", cancelled: "Cancelled", completed: "Travelled" };
 
-export function JourneyDetail({ checklists, saveJourney, bookAgain, setOneWay, pnrSaved, skip, restore, attachFile, journey: j, today, routine, reminders, uploadsEnabled, edit, attach, view, cancel, remove, bookingDay }: {
-  checklists?: Checklist[]; saveJourney?: (j: Journey) => Promise<boolean>; bookAgain?: () => void; setOneWay?: (oneWay: boolean) => void; pnrSaved: (journey: Journey) => void; bookingDay?: () => void; attachFile?: (file: File) => void; skip?: () => void; restore?: () => void;
+export function JourneyDetail({ editLists, checklists, saveJourney, bookAgain, setOneWay, pnrSaved, skip, restore, attachFile, journey: j, today, routine, reminders, uploadsEnabled, edit, attach, view, cancel, remove, bookingDay }: {
+  editLists?: (j: Journey) => void; checklists?: Checklist[]; saveJourney?: (j: Journey) => Promise<boolean>; bookAgain?: () => void; setOneWay?: (oneWay: boolean) => void; pnrSaved: (journey: Journey) => void; bookingDay?: () => void; attachFile?: (file: File) => void; skip?: () => void; restore?: () => void;
   journey: Journey; today: string; routine?: string; reminders: string; uploadsEnabled: boolean;
   edit: () => void; attach: () => void; view: (file: TicketAttachment) => void; cancel: () => void; remove?: () => void;
 }) {
@@ -38,7 +40,7 @@ export function JourneyDetail({ checklists, saveJourney, bookAgain, setOneWay, p
   const [dragging, setDragging] = useState(false);
   const choose = attachFile ? () => (document.getElementById(pickerId) as HTMLInputElement | null)?.click() : attach;
   const from = useStationName(j.from), to = useStationName(j.to);
-  const pdfs = j.attachments?.filter((f) => f.type === "application/pdf") ?? [];
+  const pdfs = mainFiles(j).filter((f) => f.type === "application/pdf");
   const stages = journeyStages(j, today, routine);
   const details: [string, string][] = [
     ["Train", [j.trainNumber, j.trainName || j.train].filter(Boolean).join(" · ")], ["PNR", j.pnr],
@@ -70,7 +72,8 @@ export function JourneyDetail({ checklists, saveJourney, bookAgain, setOneWay, p
       <dl className={d.grid}>{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd data-empty={!value || undefined}>{value || "Not set"}</dd></div>)}</dl>
       {(j.statusLog?.length ?? 0) > 0 && <p className={d.note}>Status history: {j.statusLog!.map(x => x.status).join(" → ")}</p>}
     </section>
-    {saveJourney && showsChecklist(j, today) && <TripChecklist journey={j} checklists={checklists} save={saveJourney} />}
+    {saveJourney && <OtherTickets journey={j} view={view} mark={(id, status) => void saveJourney(markOtherTicket(j, id, status))} travelOn={id => void saveJourney(travelOnOther(j, id))} remove={id => void saveJourney(removeOtherTicket(j, id))} />}
+    {saveJourney && hasChecklist(j, today) && <TripChecklist key={j.id} journey={j} checklists={checklists} save={saveJourney} editLists={editLists} />}
     {j.pnr && <PnrStatus key={j.id+j.pnr} journey={j} saved={pnrSaved}/>}
     <section aria-labelledby="journey-reminders" className={d.section}>
       <h3 id="journey-reminders">{mobile ? "Reminders & notes" : "Reminders"}</h3>

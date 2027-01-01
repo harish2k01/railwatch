@@ -67,16 +67,16 @@ export function Dashboard({ planner, today, data, openJourney, createJourney, go
   const holidays = planner.holidays.filter(h => h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const routine = planner.rules.find(r => !r.paused), linked = routine?.linkedRuleId ? planner.rules.find(r => r.id === routine.linkedRuleId) : undefined;
   const missing = totals.noTicket ?? 0;
-  // Tatkal fallback: opens the day before travel (10:00 AC, 11:00 non-AC such as SL or 2S).
+  // Tatkal fallback: opens shortly before travel, at the times in Settings.
   const tatkal = (j: Journey) => { const tk = { ...j, bookingType: "tatkal" as const, tatkalClass: j.tatkalClass ?? (isAcClass(j) ? "ac" as const : "non_ac" as const) }; return `${formatDay(bookingDay(tk), { weekday: "short", day: "numeric", month: "short" })} · ${bookingTimeLabel(tk).replace(" IST", "")}`; };
   const istHour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
   const missed = (j: Journey) => j.status === "needs_booking" && j.bookingType !== "tatkal" && (bookingDay(j) < today || (bookingDay(j) === today && istHour >= 18));
   // Worked out on the server from every upcoming trip (the page only holds the journeys it has loaded).
-  const warnings = data.warnings ?? { clashes: [], noReturn: [], waitlisted: [], bookMany: false };
+  const warnings = data.warnings ?? { clashes: [], noReturn: [], waitlisted: [], secondTickets: [], bookMany: false };
   const waitlisted = warnings.waitlisted;
   const trip = (j: Journey) => `${stationLabel(j.from)} → ${stationLabel(j.to)} · ${formatDay(j.date, { weekday: "short", day: "numeric", month: "short" })}`;
   const chartLine = (j: Journey) => { const at = watchesChart(j) ? chartTime(j) : undefined; return at ? `chart usually out ${at.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}` : "check the PNR"; };
-  // With a 60-day window most planned trips are open at once: more than two become one card (as in the app).
+  // With a long booking window most planned trips are open at once: more than two become one card (as in the app).
   const open = data.attention.filter(j => j.status === "needs_booking"), cancelling = data.attention.filter(j => j.status !== "needs_booking");
   const grouped = warnings.bookMany && open.length > 0;
   const [statusFor, setStatusFor] = useState<string>();
@@ -89,6 +89,10 @@ export function Dashboard({ planner, today, data, openJourney, createJourney, go
   // Do next: what needs doing now, then missing tickets and the next booking openings (canvas order).
   const items: { key: string; node: React.ReactNode }[] = [
     ...cancelling.map(j => ({ key: "c" + j.id, node: attentionRow(j) })),
+    ...(warnings.secondTickets ?? []).map(j => ({ key: "t" + j.id, node: <div className={t.row} data-attention>
+      <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(j)}><span className={t.tileCancel} aria-hidden="true"><Ticket size={22} /></span><span className={t.rowText}><b>Second ticket still to cancel</b><small>{trip(j)}</small></span></button>
+      <span className={t.rowActions}><button type="button" className={s.secondary} onClick={() => openJourney(j)}>Open Trip</button></span>
+    </div> })),
     ...warnings.clashes.map(([a, b]) => ({ key: "x" + a.id + b.id, node: <div className={t.row} data-attention>
       <button type="button" className={`${s.dashboardRow} ${t.rowMain}`} onClick={() => openJourney(a)}><span className={t.tileCancel} aria-hidden="true"><ArrowLeftRight size={22} /></span><span className={t.rowText}><b>Trips overlap</b><small>{trip(a)}{a.departure ? ` ${a.departure}` : ""} and {trip(b)}{b.departure ? ` ${b.departure}` : ""}</small></span></button>
       <span className={t.rowActions}><button type="button" className={s.secondary} onClick={() => openJourney(b)}>Open other trip</button></span>

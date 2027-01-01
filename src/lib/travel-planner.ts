@@ -10,16 +10,30 @@ export const REMINDER_KEYS = ["previous_evening", "morning", "opening"] as const
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const reminderScheduleSchema = z.array(z.object({ daysBefore: z.number().int().min(0).max(365), time: clock })).max(20);
 export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
-export const DEFAULT_TATKAL_SCHEDULE: ReminderSchedule = [{ daysBefore: 1, time: "20:00" }, { daysBefore: 0, time: "09:30" }, { daysBefore: 0, time: "09:55" }];
+/** When IRCTC opens bookings. IRCTC can change these, so they are set in Settings; the advance days are `bookingWindowDays`. */
+export const bookingRulesSchema = z.object({ opensAt: clock.default("08:00"), tatkalDaysBefore: z.number().int().min(0).max(30).default(1), tatkalAcAt: clock.default("10:00"), tatkalNonAcAt: clock.default("11:00") });
+export type BookingRules = z.infer<typeof bookingRulesSchema>;
+export const DEFAULT_BOOKING_RULES: BookingRules = { opensAt: "08:00", tatkalDaysBefore: 1, tatkalAcAt: "10:00", tatkalNonAcAt: "11:00" };
+/** Left out while they are the usual ones, so files and stored trips stay as they were. */
+export function bookingRulesOf(rules: BookingRules): BookingRules | undefined { return (Object.keys(DEFAULT_BOOKING_RULES) as (keyof BookingRules)[]).some(k => rules[k] !== DEFAULT_BOOKING_RULES[k]) ? { opensAt: rules.opensAt, tatkalDaysBefore: rules.tatkalDaysBefore, tatkalAcAt: rules.tatkalAcAt, tatkalNonAcAt: rules.tatkalNonAcAt } : undefined; }
+/** Reminder times left as they came follow the opening time when it moves. */
+export function clockFor<T extends Record<"previous_evening" | "morning" | "opening", string>>(times: T, opens: string = DEFAULT_BOOKING_RULES.opensAt): T { return opens === DEFAULT_BOOKING_RULES.opensAt ? times : { ...times, morning: times.morning === DEFAULT_CLOCK.morning ? minutesBefore(opens, 60) : times.morning, opening: times.opening === DEFAULT_CLOCK.opening ? minutesBefore(opens, 5) : times.opening }; }
+/** A clock time some minutes earlier, no earlier than midnight. */
+export function minutesBefore(time: string, minutes: number) { const total = Math.max(0, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) - minutes); return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`; }
+/** Tatkal reminders unless changed: the evening before, half an hour before and five minutes before it opens. */
+export function defaultTatkalSchedule(rules: BookingRules | undefined, tatkalClass: "ac" | "non_ac" = "ac"): ReminderSchedule { const r = rules ?? DEFAULT_BOOKING_RULES, at = tatkalClass === "non_ac" ? r.tatkalNonAcAt : r.tatkalAcAt; return [{ daysBefore: 1, time: "20:00" }, { daysBefore: 0, time: minutesBefore(at, 30) }, { daysBefore: 0, time: minutesBefore(at, 5) }]; }
 export const reminderClockSchema = z.object({ previous_evening: clock, morning: clock, opening: clock });
 export const DEFAULT_CLOCK = { previous_evening: "20:00", morning: "07:00", opening: "07:55" };
 export const reminderOverrideSchema = z.object({ mode: z.enum(["inherit", "off", "custom"]), times: z.array(z.enum(REMINDER_KEYS)), clock: reminderClockSchema, schedule: reminderScheduleSchema.optional() });
 export type ReminderOverride = z.infer<typeof reminderOverrideSchema>;
+const fareSchema = z.object({ total: z.number().nonnegative(), ticket: z.number().nonnegative().optional(), convenience: z.number().nonnegative().optional(), wallet: z.number().nonnegative().optional(), insurance: z.number().nonnegative().optional(), refund: z.number().nonnegative().optional() });
 const routeFields = {
   from: z.string().trim().min(1).max(80), to: z.string().trim().min(1).max(80),
   train: z.string().trim().max(80), travelClass: z.string().max(30),
   windowDays: z.number().int().min(1).max(365), originOffset: z.number().int().min(0).max(7),
 };
+export const otherTicketSchema = z.object({ id: z.string().max(80), status: z.enum(["booked", "cancellation_needed", "cancelled"]), pnr: z.string().regex(/^$|^\d{10}$/).default(""), trainNumber: z.string().max(20).optional(), trainName: z.string().max(100).optional(), travelClass: z.string().max(30).optional(), coach: z.string().max(20).optional(), seat: z.string().max(30).optional(), berth: z.string().max(30).optional(), ticketStatus: z.enum(["CNF", "RAC", "WL"]).optional(), currentStatus: z.string().max(40).optional(), fare: fareSchema.optional(), files: z.array(z.string().max(200)).max(20).optional() });
+export type OtherTicket = z.infer<typeof otherTicketSchema>;
 export const journeySchema = z.object({
   ...routeFields, pnrStatus:pnrSnapshotSchema.optional(),pnrLastAttemptAt:z.string().datetime().optional(),pnrLastError:z.string().max(250).optional(), id: z.string(), date: daySchema, departure: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   ruleId: z.string().optional(), leg: z.enum(["outbound", "return"]).optional(), manualOverride: z.boolean().optional(),
@@ -28,11 +42,19 @@ export const journeySchema = z.object({
   bookingDateOverride: daySchema.optional(),
   bookingType: z.enum(["normal", "tatkal"]).optional(), tatkalClass: z.enum(["ac", "non_ac"]).optional(), trainOriginDate: daySchema.optional(),
   cancellationReminder: z.object({ enabled: z.boolean(), time: clock, schedule: reminderScheduleSchema.optional() }).optional(),
-  trainNumber: z.string().max(20).optional(), trainName: z.string().max(100).optional(), coach: z.string().max(20).optional(), timeOffKept: z.boolean().optional(), ticketStatus: z.enum(["CNF", "RAC", "WL"]).optional(), currentStatus: z.string().max(40).optional(), statusLog: z.array(z.object({ at: z.string().max(40), status: z.string().max(20), detail: z.string().max(200).optional() })).max(40).optional(), fare: z.object({ total: z.number().nonnegative(), ticket: z.number().nonnegative().optional(), convenience: z.number().nonnegative().optional(), wallet: z.number().nonnegative().optional(), insurance: z.number().nonnegative().optional(), refund: z.number().nonnegative().optional() }).optional(), seat: z.string().max(30).optional(), berth: z.string().max(30).optional(), arrival: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(), readTickets: z.array(z.string().max(200)).max(40).optional(), arrivalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  trainNumber: z.string().max(20).optional(), trainName: z.string().max(100).optional(), coach: z.string().max(20).optional(), timeOffKept: z.boolean().optional(), ticketStatus: z.enum(["CNF", "RAC", "WL"]).optional(), currentStatus: z.string().max(40).optional(), statusLog: z.array(z.object({ at: z.string().max(40), status: z.string().max(20), detail: z.string().max(200).optional() })).max(40).optional(), fare: fareSchema.optional(), seat: z.string().max(30).optional(), berth: z.string().max(30).optional(), arrival: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(), readTickets: z.array(z.string().max(200)).max(40).optional(), arrivalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   completedAt:daySchema.optional(), cancelledAt: daySchema.optional(), archivedAt: daySchema.optional(), attachments: z.array(attachmentSchema).max(20).optional(),
   status: statusSchema, pnr: z.string().regex(/^$|^\d{10}$/), notes: z.string().max(1000),
   // Written by the RailWatch app: a one-way trip (no "no return" warning) and this trip's checklist state.
   oneWay: z.boolean().optional(), checked: z.array(z.string().max(100)).max(200).optional(), checkSkipped: z.array(z.string().max(100)).max(200).optional(), checkExtra: z.array(z.string().max(100)).max(100).optional(),
+  // Checklists added to or left out of this trip by hand (list ids), or no checklist at all.
+  checkLists: z.array(z.string().max(80)).max(50).optional(), checkListsSkipped: z.array(z.string().max(80)).max(50).optional(), checkOff: z.boolean().optional(),
+  // Other tickets bought for the same trip, such as Tatkal taken while the first was waitlisted. Their PDFs are in `attachments`.
+  otherTickets: z.array(otherTicketSchema).max(10).optional(),
+  // Reminders are held until then. Kept in its own table here; part of the file so it moves between web and phone.
+  snoozedUntil: z.string().max(40).optional(),
+  // Copied from Settings onto every trip, like windowDays, when they are not the usual ones.
+  bookingRules: bookingRulesSchema.optional(),
 }).refine(j=>j.bookingType!=="tatkal"||Boolean(j.tatkalClass&&j.trainOriginDate&&j.trainOriginDate<=j.date),"Choose the Tatkal class and a train starting date on or before travel.");
 export const ruleSchema = z.object({
   ...routeFields, id: z.string(), name: z.string().trim().min(1).max(80), start: daySchema, end: daySchema.nullable(),
@@ -45,12 +67,12 @@ export const ruleSchema = z.object({
   returnTrain: z.string().max(80), returnOriginOffset: z.number().int().min(0).max(7),
 }).refine(r => r.from.toLowerCase() !== r.to.toLowerCase(), "Choose different stations.")
   .refine(r => !r.end || r.end >= r.start, "The end date must be on or after the start date.");
-/** A packing list used on every trip its rule matches (kind: always, class, train, to, overnight or tatkal). */
-export const checklistSchema = z.object({ id: z.string().max(80), name: z.string().trim().min(1).max(80), items: z.array(z.string().max(100)).max(100).default([]), rule: z.object({ kind: z.enum(["always", "class", "train", "to", "overnight", "tatkal"]).default("always"), values: z.array(z.string().max(40)).max(50).default([]) }).default({ kind: "always", values: [] }) });
+/** A packing list used on every trip its rule matches (kind: always, routine, route, class, train, to, overnight or tatkal), or only where it is added by hand (kind: manual). */
+export const checklistSchema = z.object({ id: z.string().max(80), name: z.string().trim().min(1).max(80), items: z.array(z.string().max(100)).max(100).default([]), rule: z.object({ kind: z.enum(["always", "routine", "route", "class", "train", "to", "overnight", "tatkal", "manual"]).default("always"), values: z.array(z.string().max(200)).max(50).default([]) }).default({ kind: "always", values: [] }) });
 export const holidaySchema = z.object({ id: z.string(), name: z.string().trim().min(1).max(100), date: daySchema, type: z.enum(["company", "leave"]) });
 export const plannerSchema = z.object({
   version: z.literal(1), checklists: z.array(checklistSchema).max(50).optional(), journeys: z.array(journeySchema).max(10000), rules: z.array(ruleSchema).max(100), holidays: z.array(holidaySchema).max(3000),
-  settings: z.object({ cancelledArchiveDays:z.number().int().min(1).max(3650).optional(),ticketRetentionDays:z.number().int().min(1).max(3650).optional(), quietHours:z.object({enabled:z.boolean(),start:clock,end:clock}).refine(value=>!value.enabled||value.start!==value.end,{message:"Quiet hours must have different start and end times."}).optional(), bookingSchedule:reminderScheduleSchema.optional(),tatkalSchedule:reminderScheduleSchema.optional(),tatkalNonAcSchedule:reminderScheduleSchema.optional(),cancellationTime:clock.default("09:00"),cancellationEnabled:z.boolean().default(true),cancellationSchedule:reminderScheduleSchema.optional(),telegramEnabled:z.boolean().default(false),telegramChatId:z.string().max(30).default(""),telegramProviderId:z.string().max(80).default(""), weekStartsOn:z.union([z.literal(0),z.literal(1)]).default(0),routineHorizonMode:z.enum(["months","count"]).default("months"),routineMonthsAhead:z.number().int().min(1).max(24).default(6),routineTicketCount:z.number().int().min(1).max(100).default(26), sidebarCollapsed: z.boolean().default(false), bookingWindowDays: z.number().int().min(1).max(365).default(60), theme: z.enum(["light", "dark"]).default("light"), weekendDays: z.array(z.number().int().min(0).max(6)).max(6), reminderTimes: z.array(z.enum(REMINDER_KEYS)), reminderClock: reminderClockSchema.default(DEFAULT_CLOCK), pnrNudges: z.boolean().optional(), bookingCountdown: z.boolean().optional(), checklistNudge: z.boolean().optional() }),
+  settings: z.object({ cancelledArchiveDays:z.number().int().min(1).max(3650).optional(),ticketRetentionDays:z.number().int().min(1).max(3650).optional(), quietHours:z.object({enabled:z.boolean(),start:clock,end:clock}).refine(value=>!value.enabled||value.start!==value.end,{message:"Quiet hours must have different start and end times."}).optional(), bookingSchedule:reminderScheduleSchema.optional(),tatkalSchedule:reminderScheduleSchema.optional(),tatkalNonAcSchedule:reminderScheduleSchema.optional(),cancellationTime:clock.default("09:00"),cancellationEnabled:z.boolean().default(true),cancellationSchedule:reminderScheduleSchema.optional(),telegramEnabled:z.boolean().default(false),telegramChatId:z.string().max(30).default(""),telegramProviderId:z.string().max(80).default(""), weekStartsOn:z.union([z.literal(0),z.literal(1)]).default(0),routineHorizonMode:z.enum(["months","count"]).default("months"),routineMonthsAhead:z.number().int().min(1).max(24).default(6),routineTicketCount:z.number().int().min(1).max(100).default(26), sidebarCollapsed: z.boolean().default(false), bookingWindowDays: z.number().int().min(1).max(365).default(60), bookingRules: bookingRulesSchema.optional(), theme: z.enum(["light", "dark"]).default("light"), weekendDays: z.array(z.number().int().min(0).max(6)).max(6), reminderTimes: z.array(z.enum(REMINDER_KEYS)), reminderClock: reminderClockSchema.default(DEFAULT_CLOCK), pnrNudges: z.boolean().optional(), bookingCountdown: z.boolean().optional(), checklistNudge: z.boolean().optional() }),
 });
 export type Journey = z.infer<typeof journeySchema>;
 export type Rule = z.infer<typeof ruleSchema>;
@@ -76,13 +98,13 @@ export function todayIST(now = new Date()) { return new Intl.DateTimeFormat("en-
 /** Formats a calendar date for display using the requested date components. */
 export function formatDay(day: string, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", weekday: "short" }) { const value = new Date(`${day}T00:00:00Z`); if (!day || Number.isNaN(value.getTime())) return ""; return new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "UTC" }).format(value); }
 /** Calculates the shared advance-booking date for a journey. */
-export function bookingDay(journey: Pick<Journey, "date" | "windowDays" | "originOffset" | "bookingDateOverride"> & Partial<Pick<Journey,"bookingType"|"tatkalClass"|"trainOriginDate">>) { return journey.bookingType === "tatkal" ? addDays(journey.trainOriginDate ?? journey.date, -1) : addDays(journey.date, -journey.windowDays); }
+export function bookingDay(journey: Pick<Journey, "date" | "windowDays" | "originOffset" | "bookingDateOverride"> & Partial<Pick<Journey,"bookingType"|"tatkalClass"|"trainOriginDate"|"bookingRules">>) { return journey.bookingType === "tatkal" ? addDays(journey.trainOriginDate ?? journey.date, -(journey.bookingRules ?? DEFAULT_BOOKING_RULES).tatkalDaysBefore) : addDays(journey.date, -journey.windowDays); }
 /** Returns the normal or Tatkal booking-opening instant in IST. */
-export function bookingInstant(journey: Pick<Journey, "date" | "windowDays" | "originOffset" | "bookingDateOverride"> & Partial<Pick<Journey,"bookingType"|"tatkalClass"|"trainOriginDate">>) { return new Date(`${bookingDay(journey)}T${bookingClock(journey)}:00+05:30`); }
+export function bookingInstant(journey: Pick<Journey, "date" | "windowDays" | "originOffset" | "bookingDateOverride"> & Partial<Pick<Journey,"bookingType"|"tatkalClass"|"trainOriginDate"|"bookingRules">>) { return new Date(`${bookingDay(journey)}T${bookingClock(journey)}:00+05:30`); }
 /** Returns the quota-specific booking opening time in IST. */
-export function bookingClock(journey:Partial<Pick<Journey,"bookingType"|"tatkalClass">>) { return journey.bookingType === "tatkal" ? journey.tatkalClass === "non_ac" ? "11:00" : "10:00" : "08:00"; }
+export function bookingClock(journey:Partial<Pick<Journey,"bookingType"|"tatkalClass"|"bookingRules">>) { const rules = journey.bookingRules ?? DEFAULT_BOOKING_RULES; return journey.bookingType === "tatkal" ? journey.tatkalClass === "non_ac" ? rules.tatkalNonAcAt : rules.tatkalAcAt : rules.opensAt; }
 /** Formats the opening clock for reminder messages. */
-export function bookingTimeLabel(journey:Partial<Journey>) { const hour=Number(bookingClock(journey).slice(0,2));return `${hour}:00 AM IST`; }
+export function bookingTimeLabel(journey:Partial<Journey>) { const [hour,minute]=bookingClock(journey).split(":").map(Number);return `${hour%12||12}:${String(minute).padStart(2,"0")} ${hour<12?"AM":"PM"} IST`; }
 /** Classifies a booking window relative to the current instant. */
 export function bookingPhase(journey: Journey, now = new Date()) {
   if (journey.date < todayIST(now)) return "past";
@@ -116,7 +138,7 @@ export function generateJourneys(raw: Rule, today = todayIST(), settings = EMPTY
       if (recurrence.frequency === "yearly") matches = (d.getUTCFullYear() - startDate.getUTCFullYear()) % recurrence.interval === 0 && date.slice(5) === rule.start.slice(5);
     }
     if (!matches || rule.excludedDates.includes(date)) continue;
-    const base = { from: rule.from, to: rule.to, train: "", trainName: "", trainNumber: "", travelClass: "", windowDays: rule.windowDays, originOffset: 0, departure: rule.departure, timePreference: rule.timePreference ?? "any" as const, status: "needs_booking" as const, pnr: "", notes: "", ruleId: rule.id };
+    const base = { from: rule.from, to: rule.to, train: "", trainName: "", trainNumber: "", travelClass: "", windowDays: rule.windowDays, ...(settings.bookingRules ? { bookingRules: settings.bookingRules } : {}), originOffset: 0, departure: rule.departure, timePreference: rule.timePreference ?? "any" as const, status: "needs_booking" as const, pnr: "", notes: "", ruleId: rule.id };
     result.push({ ...base, id: `${rule.id}:${date}:outbound`, date, leg: "outbound" });
     if (rule.returnAfterDays !== null) {
       const returnDate = addDays(date, rule.returnAfterDays);
@@ -128,7 +150,7 @@ export function generateJourneys(raw: Rule, today = todayIST(), settings = EMPTY
 }
 /** Identifies occurrence records that routine edits and removal must retain. */
 function protectedRoutineOccurrence(journey:Journey,today:string){return journey.status!=="needs_booking"||Boolean(journey.manualOverride||journey.archivedAt)||journey.date<today;}
-const CHOICES = ["notes", "timeOffKept", "oneWay", "reminderOverride", "bookingType", "tatkalClass", "trainOriginDate", "checked", "checkSkipped", "checkExtra"] as const;
+const CHOICES = ["notes", "timeOffKept", "oneWay", "reminderOverride", "bookingType", "tatkalClass", "trainOriginDate", "checked", "checkSkipped", "checkExtra", "checkLists", "checkListsSkipped", "checkOff"] as const;
 /** Carries what the person chose for one planned trip onto its regenerated copy (routines are topped up on every save). */
 function keepChoices(next: Journey, old: Journey): Journey { return { ...next, ...Object.fromEntries(CHOICES.filter(k => old[k] !== undefined).map(k => [k, old[k]])) }; }
 /** Regenerates a routine while retaining booked tickets and individually changed journeys. */
@@ -211,7 +233,7 @@ export function scheduledReminders(planner:Planner, journey:Journey, now=new Dat
   const routine=planner.rules.find(r=>r.id===journey.ruleId)?.reminderOverride;
   const chosen=journey.reminderOverride?.mode!=="inherit"&&journey.reminderOverride ? journey.reminderOverride : routine?.mode!=="inherit" ? routine : undefined;
   if(chosen?.mode==="off") return [];
-  const defaults=journey.tatkalClass==="non_ac" ? planner.settings.tatkalNonAcSchedule ?? DEFAULT_TATKAL_SCHEDULE.map(row=>row.daysBefore ? row : {...row,time:row.time.replace("09:","10:")}) : planner.settings.tatkalSchedule ?? DEFAULT_TATKAL_SCHEDULE;
+  const defaults=(journey.tatkalClass==="non_ac" ? planner.settings.tatkalNonAcSchedule : planner.settings.tatkalSchedule) ?? defaultTatkalSchedule(journey.bookingRules,journey.tatkalClass);
   const schedule=chosen?.mode==="custom" ? chosen.schedule : journey.bookingType==="tatkal" ? defaults : planner.settings.bookingSchedule;
   if(schedule) return scheduleInstants(bookingDay(journey),schedule);
   const pref=effectiveReminders(planner,journey);return reminderPreview(journey,pref.times,pref.clock);
@@ -288,8 +310,9 @@ export function parseHolidayCSV(text: string): Omit<Holiday, "id">[] {
 }
 /** Calculates scheduled reminder instants using the configured IST clock times. */
 export function reminderPreview(journey: Journey, times: Planner["settings"]["reminderTimes"], reminderClock = DEFAULT_CLOCK) {
-  const day = bookingDay(journey);
-  return times.map(t => `${t === "previous_evening" ? addDays(day, -1) : day}T${reminderClock[t]}:00+05:30`);
+  const day = bookingDay(journey), opens = journey.bookingRules?.opensAt ?? DEFAULT_BOOKING_RULES.opensAt;
+  const at = clockFor(reminderClock, opens);
+  return times.map(t => `${t === "previous_evening" ? addDays(day, -1) : day}T${at[t]}:00+05:30`);
 }
 /** Exports journey, booking, and time-off events as an iCalendar document. */
 export function calendarFile(planner: Planner) {

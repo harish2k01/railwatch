@@ -11,7 +11,7 @@ import s from "./settings-hub.module.css";
 /**
  * Settings, one place per topic (no section sends you to another to edit):
  *  Reminders (where: this device, Telegram; when: schedules, quiet hours)
- *  · Trips (days off) · Connections (calendar sync, live feed) · Devices & data (offline, backup, install).
+ *  · Trips (days off) · Connections (calendar sync, live feed) · Devices & data (offline, export and restore, install).
  * Old #settings-<id> links map onto the new sections.
  */
 
@@ -61,8 +61,8 @@ export function SettingsHub({ personal, planner, backup, restore, exportCalendar
             {personal("retention")}
             <OfflineTickets sync={syncOffline} />
             <div className={s.card}>
-              <div className={s.toggleRow}><span><strong>Download Backup</strong><span className={s.muted}>Everything in your workspace as one file</span></span><button type="button" className={s.btn} onClick={backup}>Download</button></div>
-              <div className={s.toggleRow}><span><strong>Restore Backup</strong><span className={s.muted}>Replace your workspace from a backup file</span></span><label className={s.btn}>Choose file<input type="file" accept="application/json,.json" className={s.file} onChange={e => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ""; }} /></label></div>
+              <div className={s.toggleRow}><span><strong>Export</strong><span className={s.muted}>Trips, tickets, checklists and settings in one file, for the phone app or another RailWatch</span></span><button type="button" className={s.btn} onClick={backup}>Export</button></div>
+              <div className={s.toggleRow}><span><strong>Restore</strong><span className={s.muted}>See what a file holds, then replace what’s here</span></span><label className={s.btn}>Choose file<input type="file" accept="application/json,.json" className={s.file} onChange={e => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ""; }} /></label></div>
               <div className={s.toggleRow}><span><strong>Install The App</strong><span className={s.muted}>Open RailWatch from your home screen or dock</span></span><PwaInstall /></div>
             </div>
           </>}

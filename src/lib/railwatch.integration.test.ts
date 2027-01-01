@@ -13,12 +13,13 @@ import { decryptSecret } from "./crypto";
 import { randomUUID } from "node:crypto";
 import { describe,it,expect,afterEach,vi } from "vitest";
 import { prisma } from "./db";
-import { loadWorkspace,loadWorkspaceMetadata,saveWorkspace } from "./railwatch-store";
+import transferFile from "./fixtures/transfer.json";
+import { exportWorkspace,loadWorkspace,loadWorkspaceMetadata,saveWorkspace } from "./railwatch-store";
 import { encryptBytes, encryptSecret } from "./crypto";
 import { processRailWatch } from "./railwatch-jobs";
 import { reminderHealth,retryReminder } from "./reminder-operations";
 import { runWithHeartbeat } from "@/backend/scheduler";
-import { addDays,bookingDay,EMPTY_PLANNER,todayIST,weekday,type Journey,type Rule } from "./travel-planner";
+import { addDays,bookingDay,EMPTY_PLANNER,migratePlanner,todayIST,weekday,type Journey,type Rule } from "./travel-planner";
 vi.mock("./railwatch-google",()=>({syncGoogleCalendars:async()=>0}));
 const pushDelivery=vi.hoisted(()=>vi.fn().mockResolvedValue(undefined));
 vi.mock("./browser-push",()=>({sendBrowserPush:pushDelivery}));
@@ -26,11 +27,32 @@ vi.mock("./browser-push",()=>({sendBrowserPush:pushDelivery}));
 async function fixture(){
   if(!new URL(process.env.DATABASE_URL!).pathname.endsWith("_test"))throw new Error("Use an isolated test database.");
   await prisma.$transaction([prisma.railJob.deleteMany(),prisma.railNotification.deleteMany(),prisma.railReminderPause.deleteMany(),prisma.railPush.deleteMany(),prisma.railTelegram.deleteMany(),prisma.railGoogle.deleteMany(),prisma.railFile.deleteMany(),prisma.railJourney.deleteMany(),prisma.railWorkspace.deleteMany()]);
-  await prisma.appSettings.upsert({where:{id:"global"},create:{id:"global"},update:{bookingWindowDays:60,remindersEnabled:true}});
+  await prisma.appSettings.upsert({where:{id:"global"},create:{id:"global"},update:{bookingWindowDays:60,bookingOpensAt:"08:00",tatkalDaysBefore:1,tatkalAcAt:"10:00",tatkalNonAcAt:"11:00",weekStartsOn:0,routineHorizonMode:"months",routineMonthsAhead:6,routineTicketCount:26,remindersEnabled:true}});
   return loadWorkspace();
 }
 afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();});
 describe.skipIf(process.env.RUN_DB_TESTS!=="1")("stored plans",{timeout:process.env.CI?60000:15000},()=>{
+  it("restores a file with its settings, snoozes and PDFs, or changes nothing",async()=>{
+    for(const normalized of ["true",""]){
+      vi.stubEnv("RAILWATCH_NORMALIZED_STORAGE",normalized);const f=await fixture(),file=migratePlanner(transferFile);
+      const old:Journey={id:"old",from:"X",to:"Y",date:addDays(todayIST(),5),departure:"20:00",train:"",pnr:"",travelClass:"",windowDays:60,originOffset:0,status:"needs_booking",notes:""};
+      const before=await saveWorkspace({...f.planner,journeys:[old]},f.revision);
+      await prisma.railFile.create({data:{id:"old-pdf",name:"old.pdf",type:"application/pdf",size:1,payloadBytes:encryptBytes(Buffer.from("x"))}});
+      // The PDFs aren't here yet: nothing may change.
+      await expect(saveWorkspace(file,before.revision,undefined,false,true)).rejects.toMatchObject({code:"MISSING_ATTACHMENT"});
+      expect((await loadWorkspace()).planner.journeys.map(j=>j.id)).toEqual(["old"]);expect((await prisma.appSettings.findUniqueOrThrow({where:{id:"global"}})).bookingWindowDays).toBe(60);
+      for(const a of file.journeys[0].attachments!)await prisma.railFile.create({data:{id:a.id,name:a.name,type:a.type,size:a.size,payloadBytes:encryptBytes(Buffer.alloc(a.size))}});
+      // A revision from before another edit still restores: the file replaces everything.
+      await saveWorkspace(file,1,undefined,false,true);
+      const settings=await prisma.appSettings.findUniqueOrThrow({where:{id:"global"}});
+      expect(settings).toMatchObject({bookingWindowDays:90,bookingOpensAt:"09:00",tatkalDaysBefore:2,tatkalAcAt:"10:30",tatkalNonAcAt:"11:30",weekStartsOn:1,routineHorizonMode:"count",routineTicketCount:12});
+      expect((await prisma.railReminderPause.findMany()).map(p=>p.journeyId)).toEqual(["snoozed"]);expect((await prisma.railFile.findMany({select:{id:true}})).map(x=>x.id).sort()).toEqual(["pdf-1","pdf-2"]);
+      const again=await exportWorkspace(new Date("2027-01-01T00:00:00Z")),trip=again.journeys.find(j=>j.id==="two-tickets")!;
+      expect(again.journeys.map(j=>j.id).sort()).toEqual(["snoozed","two-tickets"]);expect(again.journeys.find(j=>j.id==="snoozed")?.snoozedUntil).toBe("2099-01-05T03:30:00.000Z");
+      expect(trip).toMatchObject({otherTickets:file.journeys[0].otherTickets,checkLists:["trek"],checkListsSkipped:["night"],bookingRules:file.settings.bookingRules});
+      expect(again.checklists).toEqual(file.checklists);
+    }
+  });
   it("cancels reminders left over from channels that no longer exist",async()=>{
     await fixture();const now=new Date();
     const job=await prisma.railJob.create({data:{key:"retired-email",kind:"EMAIL",state:"PENDING",dueAt:now,payload:encryptSecret(JSON.stringify({journeyId:"retired"}))}});

@@ -47,7 +47,13 @@ Planned or booked trips on time off appear under Needs a decision on Today and o
 
 **Stats** (formerly Spend) opens on **Your Year**: trips, time on the train, stations, spend less refunds, weeks in a row with a trip, trips by month, your most-used route with its usual train and class, streaks (booked when the window opened, Tatkal, confirmed first time, waitlist cleared) and records (longest ride, earliest departure, favourite berth). It’s worked out on the server from every journey, for any year with trips; **Spend** is the second view.
 
-**Checklists** (Settings → Preferences → Checklists) are lists of things to take, each used on every trip or only by class, train, destination, overnight or Tatkal trips. From two days before travel a journey shows **Before You Go** with the items of every matching list, once each: tick items, mark one not needed, or add one just for that trip. “Ticket saved offline” ticks itself once a ticket is attached. Today shows how many items are left, and a reminder comes at 20:00 the evening before a booked trip while items are open (by push and Telegram; it can be turned off). Lists and ticks use the same JSON as the RailWatch app, so a backup carries them across.
+**Checklists** are lists of things to take. Each one applies to every trip, or to one routine, route, class, train, destination, overnight or Tatkal trips, or only to trips you add it to. Every upcoming trip shows **Before You Go**: tick items, mark them not needed, add an item or a whole list for that trip, leave a list out, or skip the checklist. Edit the lists there or in Settings. On the evening before a booked trip a reminder lists what is still open.
+
+**IRCTC booking rules** (how many days ahead booking opens, the opening time, and when Tatkal opens for AC and non-AC) are in Settings → Booking rules. Change them when IRCTC does, and every booking date and countdown follows.
+
+**Two tickets for one trip**: attach a second PDF with a different PNR, such as a Tatkal ticket bought while the first was waitlisted, and RailWatch keeps both. The confirmed one is shown, and the other stays marked to cancel, with a daily reminder until you have cancelled it.
+
+**Export and Restore** (Settings → Devices & data) saves trips, routines, days off, checklists, settings and ticket PDFs in one file, which also opens in the Android app. Restoring shows what the file holds next to what is here before replacing it, and either restores everything or changes nothing. Telegram, calendar and device connections are never in the file.
 
 **Book Again** (in a past or finished journey’s actions menu) plans the same route, train, class, times and quota on a new date. It suggests the next two dates on the same weekday, offers to add the old trip’s way back with the same gap, and copies nothing from the old booking (PNR, ticket, berth, status or fare).
 

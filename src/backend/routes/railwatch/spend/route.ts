@@ -1,3 +1,4 @@
+import { withOtherTickets } from "@/lib/second-ticket";
 import { WORKSPACE_ID } from "@/lib/workspace-id";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     const workspace = await prisma.railWorkspace.findUnique({ where: { id: WORKSPACE_ID }, select: { payload: true, storageVersion: true } });
     if (!workspace) return jsonData({ journeys: [] });
     const planner = await storedPlanner(prisma, workspace);
-    const journeys = planner.journeys.filter(j => PAID.has(j.status)).map(j => ({ id: j.id, date: j.date, from: j.from, to: j.to, status: j.status, travelClass: j.travelClass, bookingType: j.bookingType, fare: j.fare, arrival: j.arrival, readTickets: j.readTickets, pdf: j.attachments?.filter(a => a.type === "application/pdf").map(a => ({ id: a.id, name: a.name, type: a.type, size: a.size, createdAt: a.createdAt })) ?? [] }));
+    const journeys = planner.journeys.flatMap(withOtherTickets).filter(j => PAID.has(j.status)).map(j => ({ id: j.id, date: j.date, from: j.from, to: j.to, status: j.status, travelClass: j.travelClass, bookingType: j.bookingType, fare: j.fare, arrival: j.arrival, readTickets: j.readTickets, pdf: j.attachments?.filter(a => a.type === "application/pdf").map(a => ({ id: a.id, name: a.name, type: a.type, size: a.size, createdAt: a.createdAt })) ?? [] }));
     return jsonData({ journeys });
   } catch (error) { return routeError(error, request); }
 }

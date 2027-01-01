@@ -7,13 +7,13 @@ import {ApiError} from "./http";
 import {ensureJourneyIndex} from "./journey-pages";
 import {storedPlanner} from "./workspace-storage";
 import {addDays,daysBetween,isDay,todayIST,type Journey} from "./travel-planner";
-import {BOOK_MANY_AT,clashes,missingReturns,waitlistedTrips} from "./do-next";
+import {BOOK_MANY_AT,clashes,missingReturns,ticketsToCancel,waitlistedTrips} from "./do-next";
 
 export const planningQuerySchema=z.object({view:z.enum(["dashboard","calendar"]),from:z.string().refine(isDay).optional(),to:z.string().refine(isDay).optional(),cursor:z.string().max(512).default("")});
 export type PlanningQuery=z.infer<typeof planningQuerySchema>;
 export type CalendarCounts=Record<string,{journeys:number;bookings:number;cancellations:number}>;
 /** Do next warnings worked out from every upcoming trip: overlapping trips, booked trips with no way back, and WL/RAC tickets. */
-export type DashboardWarnings={clashes:[Journey,Journey][];noReturn:Journey[];waitlisted:Journey[];bookMany:boolean};
+export type DashboardWarnings={clashes:[Journey,Journey][];noReturn:Journey[];waitlisted:Journey[];secondTickets:Journey[];bookMany:boolean};
 export type DashboardView={remindersOn?:boolean;revision:number;conflicts:Journey[];warnings?:DashboardWarnings;totals:{booked:number;ready:number;completed:number;toCancel:number;attention:number;upcoming:number;noTicket?:number};attention:Journey[];upcoming:Journey[];bookingSoon:Journey[];week:CalendarCounts};
 export type CalendarView={revision:number;journeys:Journey[];counts:CalendarCounts;total:number;nextCursor:string|null};
 /** Decrypts only the explicitly selected index records. */
@@ -57,7 +57,7 @@ export async function readPlanningView(input:PlanningQuery,now=new Date()):Promi
       for(const value of Object.values(week))value.journeys=0;
       for(const row of weekUpcoming)(week[row.date]??(week[row.date]={journeys:0,bookings:0,cancellations:0})).journeys=row._count._all;
       // Plan 3.1: planned or booked trips on upcoming time off, unless the user chose to keep them.
-      const holidays=(await storedPlanner(tx,workspace,[])).holidays.map(h=>h.date).filter(d=>d>=today);
+      const meta=await storedPlanner(tx,workspace,[]),holidays=meta.holidays.map(h=>h.date).filter(d=>d>=today);
       const onTimeOff=holidays.length?await tx.railJourney.findMany({where:{...active,date:{in:[...new Set(holidays)].slice(0,400)},status:{in:["needs_booking","booked"]}},orderBy:[{date:"asc"},{id:"asc"}],take:20,select:{payload:true}}):[];
       const conflicts=decode(onTimeOff).filter(j=>!j.timeOffKept);
       // Whether any reminder channel is on (a device or Telegram).
@@ -65,7 +65,7 @@ export async function readPlanningView(input:PlanningQuery,now=new Date()):Promi
       const remindersOn=pushes>0||Boolean(telegram?.enabled&&telegram.chatId);
       // Every upcoming trip (bounded) for the Do next warnings; there are dozens, not thousands.
       const trips=decode(await tx.railJourney.findMany({where:{...active,date:{gte:today},status:{in:["needs_booking","booked"]}},orderBy:[{date:"asc"},{id:"asc"}],take:500,select:{payload:true}}));
-      const warnings:DashboardWarnings={clashes:clashes(trips,today).slice(0,5),noReturn:missingReturns(trips,today).slice(0,3),waitlisted:waitlistedTrips(trips,today).slice(0,5),bookMany:totals.ready>=BOOK_MANY_AT};
+      const warnings:DashboardWarnings={clashes:clashes(trips,today).slice(0,5),noReturn:missingReturns(trips,today,meta.settings.bookingWindowDays).slice(0,3),waitlisted:waitlistedTrips(trips,today).slice(0,5),secondTickets:ticketsToCancel(trips,today).slice(0,5),bookMany:totals.ready>=BOOK_MANY_AT};
       return {remindersOn,revision,conflicts,warnings,totals,attention:decode([...ready,...cancelling]),upcoming:decode(upcoming),bookingSoon:decode(bookingSoon),week};
     }
     const from=input.from!,to=input.to!,query=stableHash(JSON.stringify({...input,cursor:""}));
