@@ -47,7 +47,7 @@ export function ruleLabel(rule: Checklist["rule"], rules: Pick<Planner["rules"][
   switch (rule.kind) {
     case "manual": return "When added";
     case "routine": return rule.values.map(v => rules.find(r => r.id === v)?.name).filter(Boolean).join(", ") || "Routine";
-    case "route": return rule.values.map(v => v.replace(">", " → ")).join(", ") || "Route";
+    case "route": return rule.values.map(v => v.split(">").join(" → ")).join(", ") || "Route";
     case "class": return rule.values.join(", ") || "Class";
     case "train": return `Train ${rule.values.join(", ")}`;
     case "to": return `To ${rule.values.join(", ")}`;
