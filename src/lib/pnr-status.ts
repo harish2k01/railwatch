@@ -118,7 +118,7 @@ export function chartTime(j: { date: string; departure: string }): Date | undefi
 /** Whether the last check said the chart is prepared ("Chart Prepared", not "Chart Not Prepared"). */
 export function chartPrepared(snapshot?: PnrSnapshot) { const c = snapshot?.chartStatus ?? ""; return /prepared/i.test(c) && !/not/i.test(c); }
 
-type PnrJourney = Pick<Journey, "status" | "pnr" | "pnrStatus" | "currentStatus" | "ticketStatus" | "date" | "departure">;
+type PnrJourney = Pick<Journey, "status" | "pnr" | "pnrStatus" | "currentStatus" | "ticketStatus" | "date" | "departure" | "departureConfirmed">;
 const live = (j: Pick<Journey, "pnr" | "pnrStatus">) => j.pnrStatus?.pnr === j.pnr ? j.pnrStatus : undefined;
 
 /** A booked, waitlisted or RAC trip whose chart hasn't been seen yet: the chart time is worth showing. */
@@ -135,14 +135,16 @@ export function waitlistedAfterChart(j: PnrJourney) {
 
 /**
  * PNR check nudges for a booked trip still waitlisted or RAC: 09:00 IST on each of the five days before travel and on
- * the travel day itself. The chart itself has its own reminder (`chartCheckAt`). The person runs the check.
+ * the travel day itself, unless the train has left by then. The chart itself has its own reminder (`chartCheckAt`). The person runs the check.
  */
 export function pnrNudgeTimes(j: PnrJourney, today: string): Date[] {
   if (j.status !== "booked" || !j.pnr) return [];
   const s = live(j), status = s ? pnrSummary(s) : effectiveTicketStatus(j);
   if (status !== "WL" && status !== "RAC") return [];
   const day = (n: number) => new Date(new Date(`${j.date}T00:00:00Z`).getTime() - n * 86_400_000).toISOString().slice(0, 10);
-  return [5, 4, 3, 2, 1, 0].map(day).filter(d => d >= today).map(d => new Date(`${d}T09:00:00+05:30`));
+  // Only a confirmed time says when the train leaves; a planned trip's time is a guess.
+  const leaves = j.departureConfirmed ? new Date(`${j.date}T${j.departure}:00+05:30`).getTime() : Infinity;
+  return [5, 4, 3, 2, 1, 0].map(day).filter(d => d >= today).map(d => new Date(`${d}T09:00:00+05:30`)).filter(at => at.getTime() < leaves);
 }
 
 /** Whether a class books Tatkal at 10:00 (AC) rather than 11:00: the ticket's Tatkal class, else the travel class. */

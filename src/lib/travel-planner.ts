@@ -302,7 +302,7 @@ export function calendarFile(planner: Planner) {
     const title = `${j.status === "cancellation_needed" ? "Cancel ticket: " : "Train: "}${j.from} → ${j.to}`;
     if (j.departureConfirmed) {
       const departure = new Date(`${j.date}T${j.departure}:00+05:30`);
-      event("journey", title, departure, new Date(departure.getTime() + 3600000));
+      event("journey", title, departure, tripEnd(j));
     } else events.push(["BEGIN:VEVENT", `UID:${escape(j.id)}-journey@railwatch.local`, `DTSTAMP:${now}`, `SUMMARY:${escape(title)}`, `DESCRIPTION:${description}`, `DTSTART;VALUE=DATE:${j.date.replaceAll("-", "")}`, `DTEND;VALUE=DATE:${addDays(j.date, 1).replaceAll("-", "")}`, "END:VEVENT"].join("\r\n"));
     if (j.status === "needs_booking") {
       const opens = bookingInstant(j);
@@ -321,6 +321,16 @@ export function skipForTimeOff(planner: Planner, journey: Journey): Planner {
   const skipped = transitionJourney(journey, "skipped");
   const rules = journey.ruleId ? planner.rules.map(r => r.id === journey.ruleId && !r.excludedDates.includes(journey.date) ? { ...r, excludedDates: [...r.excludedDates, journey.date].sort() } : r) : planner.rules;
   return { ...planner, rules, journeys: [...planner.journeys.filter(j => j.id !== journey.id), skipped] };
+}
+
+/** When a trip with a confirmed departure ends: its arrival when known (the next day if it is an earlier clock time), else an hour after it leaves. */
+export function tripEnd(j: Pick<Journey, "date" | "departure" | "arrival" | "arrivalDate">): Date {
+  const departs = new Date(`${j.date}T${j.departure}:00+05:30`).getTime();
+  if (j.arrival) {
+    const arrives = new Date(`${j.arrivalDate ?? (j.arrival < j.departure ? addDays(j.date, 1) : j.date)}T${j.arrival}:00+05:30`).getTime();
+    if (arrives > departs && arrives - departs <= 4 * DAY_MS) return new Date(arrives);
+  }
+  return new Date(departs + 3600000);
 }
 
 /** "23:10 → 07:10 +1 · 8h" from a ticket's departure and arrival; undefined until both are known. */

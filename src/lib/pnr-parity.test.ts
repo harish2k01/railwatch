@@ -51,6 +51,13 @@ describe("PNR nudges and the Tatkal backup", () => {
     expect(pnrNudgeTimes(trip(), "2027-01-08").map(d => d.toISOString())).toEqual(["2027-01-08T03:30:00.000Z", "2027-01-09T03:30:00.000Z", "2027-01-10T03:30:00.000Z"]);
     expect(pnrNudgeTimes(trip(), "2027-01-01")).toHaveLength(6);
   });
+  it("sends no nudge once the train has left", () => {
+    const morning = trip({ departure: "06:15" });
+    expect(pnrNudgeTimes(morning, "2027-01-09").map(d => d.toISOString())).toEqual(["2027-01-09T03:30:00.000Z"]);
+    expect(pnrNudgeTimes({ ...morning, departureConfirmed: false }, "2027-01-10")).toHaveLength(1); // the time is only a guess
+    const late = reminderJobs({ ...EMPTY_PLANNER, journeys: [trip({ departure: "09:20" })] }, new Date("2027-01-10T04:00:00Z"), undefined, ["phone"]);
+    expect(late.filter(j => j.type === "pnr")).toEqual([]);
+  });
   it("doesn't nudge for confirmed, unbooked or PNR-less trips", () => {
     expect(pnrNudgeTimes(trip({ pnrStatus: snap(["CNF B1 12"]) }), "2027-01-08")).toEqual([]);
     expect(pnrNudgeTimes(trip({ status: "needs_booking" }), "2027-01-08")).toEqual([]);

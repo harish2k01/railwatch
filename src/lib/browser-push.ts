@@ -27,8 +27,12 @@ export async function pushIdentity() {
   await prisma.railPushConfig.createMany({ data: [{ id: "default", publicKey: keys.publicKey, privateKey: encryptSecret(keys.privateKey) }], skipDuplicates: true });
   return prisma.railPushConfig.findUniqueOrThrow({ where: { id: "default" } });
 }
+/** Seconds the push service may hold a message for an unreachable device: until it stops being useful, at most a day. */
+export function pushLifetime(usefulUntil: Date | undefined, now = new Date()) {
+  return usefulUntil ? Math.min(86400, Math.max(60, Math.round((usefulUntil.getTime() - now.getTime()) / 1000))) : 3600;
+}
 /** Sends to one owned device; expired browser subscriptions are removed rather than retried. */
-export async function sendBrowserPush(userId: string, deviceId: string, message: string, tag: string, actions: "booking" | "none" = "none") {
+export async function sendBrowserPush(userId: string, deviceId: string, message: string, tag: string, actions: "booking" | "none" = "none", usefulUntil?: Date) {
   const device = await prisma.railPush.findFirst({ where: { id: deviceId, userId } });
   if (!device) return;
   const subscription = JSON.parse(decryptSecret(device.subscription)!) as webpush.PushSubscription;
@@ -36,7 +40,8 @@ export async function sendBrowserPush(userId: string, deviceId: string, message:
   const identity = await pushIdentity();
   try {
     await webpush.sendNotification(subscription, JSON.stringify({ title: "RailWatch", body: message, tag, actions, url: tag.startsWith("railwatch-journey-") ? journeyLink(tag.slice("railwatch-journey-".length)) : "/journeys" }), {
-      TTL: 3600, timeout: 15000,
+      // Without high urgency, a phone that is asleep may hold the reminder until it next wakes.
+      TTL: pushLifetime(usefulUntil), urgency: "high", timeout: 15000,
       // Apple publishes IPv6 addresses even on hosts without usable IPv6 egress.
       ...(new URL(subscription.endpoint).hostname.endsWith(".push.apple.com") ? { agent: new Agent({ family: 4 }) } : {}),
       vapidDetails: { subject: new URL(process.env.APP_URL ?? "http://localhost:3000").origin, publicKey: identity.publicKey, privateKey: decryptSecret(identity.privateKey)! },

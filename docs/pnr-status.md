@@ -32,7 +32,7 @@ A booked journey whose status is RAC or waitlisted, with a confirmed departure t
 
 Settings → Reminder schedules → **Waitlisted and RAC trips** (on by default) adds two kinds of reminder for booked trips that are still waitlisted or RAC:
 
-- **PNR check:** 09:00 IST on each of the five days before travel and on the travel day.
+- **PNR check:** 09:00 IST on each of the five days before travel and on the travel day, unless the train has left by then.
 - **Tatkal backup:** 15 minutes before Tatkal opens for the same train (the day before it starts, at 10:00 for AC or 11:00 for non-AC), for normal-quota tickets.
 
-They go to push devices and Telegram, follow quiet hours and snoozes, and stop as soon as a check shows the ticket confirmed. RailWatch only reminds; it never checks a PNR by itself.
+They go to push devices and Telegram, follow snoozes, and stop as soon as a check shows the ticket confirmed. RailWatch only reminds; it never checks a PNR by itself. The PNR check also follows quiet hours; the Tatkal backup does not.

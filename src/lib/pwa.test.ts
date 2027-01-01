@@ -46,7 +46,7 @@ it("shows a replaceable journey notification and opens only the same-origin jour
   });
   let pending:Promise<unknown>|undefined;
   handlers.push({data:{json:()=>({title:"RailWatch",body:"Book this journey",tag:"railwatch-journey-1",url:"https://evil.test"})},waitUntil:(value:Promise<unknown>)=>{pending=value;}});
-  await pending;expect(notification).toMatchObject({title:"RailWatch",options:{tag:"railwatch-journey-1",renotify:false,data:{url:"/journeys"}}});
+  await pending;expect(notification).toMatchObject({title:"RailWatch",options:{tag:"railwatch-journey-1",renotify:true,data:{url:"/journeys"}}});
   handlers.notificationclick({notification:{close:()=>{}},waitUntil:(value:Promise<unknown>)=>{pending=value;}});
   await pending;expect(opened).toBe("https://railwatch.test/journeys");
 });
