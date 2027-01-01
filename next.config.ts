@@ -24,10 +24,8 @@ const nextConfig: NextConfig = {
       { source: "/time-off", destination: "/plan", permanent: true },
       { source: "/holidays", destination: "/plan", permanent: true },
       { source: "/notifications", destination: "/", permanent: true },
-      { source: "/admin", destination: "/settings/workspace", permanent: true },
-      { source: "/admin/users", destination: "/settings/workspace/members", permanent: true },
-      { source: "/admin/integrations", destination: "/settings/workspace/integrations", permanent: true },
-      { source: "/admin/operations", destination: "/settings/workspace/health", permanent: true },
+      { source: "/admin/:path*", destination: "/settings", permanent: true },
+      { source: "/settings/workspace/:path*", destination: "/settings", permanent: true },
     ];
   },
   async headers() {

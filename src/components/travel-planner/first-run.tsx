@@ -1,10 +1,11 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
-import { addDays, bookingDay, bookingTimeLabel, formatDay, ruleSchema, todayIST, weekday, type Planner, type Rule } from "@/lib/travel-planner";
-import { PwaInstall } from "../pwa-install";
-import { BrowserPush } from "../browser-push";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { addDays, bookingDay, formatDay, ruleSchema, todayIST, weekday, type Planner, type Rule } from "@/lib/travel-planner";
+import { RailWatchMark } from "@/components/railwatch-mark";
+import { Field } from "./form-ui";
 import { StationInput } from "./station-input";
 import s from "./first-run.module.css";
+import u from "./ui.module.css";
 
 const KEY = "railwatch:first-run-dismissed";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -23,61 +24,44 @@ function weekly(planner: Planner, from: string, to: string, days: number[], name
 }
 
 /**
- * First run (plan 2.9, canvas Onboarding.dc.html): regular trip → holidays and leave → reminders → install.
- * Opens on its own for a new, empty workspace unless dismissed in this browser; automated browsers skip the
- * automatic opening so scripted checks start on Today.
+ * The first screen of an empty RailWatch: one regular trip, or a file to restore. Skipping is remembered in this
+ * browser; automated browsers don't see it unless asked, so scripted checks start on Today.
  */
-export function FirstRun({ planner, empty, onClose, saveRoutine, importHolidays, addTimeOff, reminders }: {
-  planner: Planner; empty: boolean; onClose?: () => void;
-  saveRoutine: (rule: Rule) => Promise<boolean>; importHolidays: () => void; addTimeOff: () => void; reminders: () => void;
-}) {
+export function FirstRun({ planner, empty, saveRule, restore }: { planner: Planner; empty: boolean; saveRule: (rule: Rule) => Promise<boolean>; restore: (file: File) => void }) {
   const dismissed = useSyncExternalStore(noop, readDismissed, () => true);
-  const automated = useSyncExternalStore(noop, () => Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver), () => true);
-  const [note, setNote] = useState(""), [closed, setClosed] = useState(false), [step, setStep] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const automated = useSyncExternalStore(noop, () => Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver) && !location.search.includes("welcome"), () => true);
+  const [closed, setClosed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [from, setFrom] = useState(""), [to, setTo] = useState(""), [going, setGoing] = useState<number[]>([]), [back, setBack] = useState<number[]>([]);
-  const open = !closed && empty && !dismissed && !automated;
-  if (!open) return null;
-  const close = () => { dismiss(); setClosed(true); onClose?.(); };
-  const today = todayIST(), first = going.length ? nextOn(going, today) : "";
-  const preview = first ? { date: first, windowDays: planner.settings.bookingWindowDays, originOffset: 0, bookingRules: planner.settings.bookingRules } : undefined;
-  const steps = ["Regular trip", "Holidays and leave", "Reminders", "Install app"];
-  async function continueTrip() {
-    if (!going.length && !back.length) { setStep(1); return; }
-    if (!from.trim() || !to.trim()) { setError("Choose both stations, or skip this step."); return; }
+  if (closed || !empty || dismissed || automated) return null;
+  const close = () => { dismiss(); setClosed(true); };
+  const today = todayIST(), first = nextOn(going.length ? going : back, today), rules = planner.settings.bookingRules;
+  const opens = first && bookingDay({ date: first, windowDays: planner.settings.bookingWindowDays, originOffset: 0, bookingRules: rules });
+  const label = (d: string) => formatDay(d, { weekday: "short", day: "numeric", month: "short" });
+  async function submit(event: FormEvent) {
+    event.preventDefault(); if (busy) return;
+    const a = from.trim(), b = to.trim();
+    if (!a || !b || a.toLowerCase() === b.toLowerCase()) { setError("Choose two different stations."); return; }
+    if (!going.length && !back.length) { setError("Pick at least one day."); return; }
     setBusy(true); setError("");
     try {
-      const out = weekly(planner, from.trim(), to.trim(), going.length ? going : back, `${from.trim()} → ${to.trim()}`, today);
-      if (!(await saveRoutine(out))) return;
-      if (going.length && back.length && !(await saveRoutine(weekly(planner, to.trim(), from.trim(), back, `${to.trim()} → ${from.trim()}`, today, out.id)))) return;
-      setStep(1);
+      const out = going.length ? weekly(planner, a, b, going, `${a} → ${b}`, today) : undefined;
+      if (out && !(await saveRule(out))) return;
+      if (back.length && !(await saveRule(weekly(planner, b, a, back, `${b} → ${a}`, today, out?.id)))) return;
+      close();
     } catch { setError("Check the stations and days."); } finally { setBusy(false); }
   }
-  const dayButtons = (value: number[], set: (v: number[]) => void, label: string) => <fieldset className={s.days}><legend>{label}</legend><div>{ORDER.map(d => <button key={d} type="button" className={s.day} aria-pressed={value.includes(d)} onClick={() => set(value.includes(d) ? value.filter(x => x !== d) : [...value, d])}>{DAYS[d]}</button>)}</div></fieldset>;
+  const days = (title: string, value: number[], set: (v: number[]) => void) => <fieldset className={s.days}><legend>{title}</legend><div>{ORDER.map(d => <button key={d} type="button" aria-pressed={value.includes(d)} onClick={() => set(value.includes(d) ? value.filter(x => x !== d) : [...value, d])}>{DAYS[d]}</button>)}</div></fieldset>;
   return <div className={s.screen} role="dialog" aria-modal="true" aria-labelledby="first-run-title">
-    <div className={s.inner}>
-      <ol className={s.steps} aria-label="Setup steps">{steps.map((label, i) => <li key={label} aria-current={i === step ? "step" : undefined} data-done={i < step || undefined}><span>{i + 1}</span>{label}</li>)}</ol>
-      {step === 0 && <><div className={s.head}><h1 id="first-run-title">Do you travel the same route often?</h1><p>RailWatch plans those journeys for you and reminds you before each booking window opens.</p></div>
-        <form className={s.card} onSubmit={e => { e.preventDefault(); void continueTrip(); }} onInput={e => { const f = e.currentTarget.elements.namedItem("from") as HTMLInputElement | null, t = e.currentTarget.elements.namedItem("to") as HTMLInputElement | null; if (f) setFrom(f.value); if (t) setTo(t.value); }}>
-          <div className={s.route}><label className={s.label}>From<StationInput recent={[]} name="from" className={s.input} placeholder="Station code or name" /></label><label className={s.label}>To<StationInput recent={[]} name="to" className={s.input} placeholder="Station code or name" /></label></div>
-          {dayButtons(going, setGoing, "Going on")}
-          {dayButtons(back, setBack, "Coming back on")}
-          <div className={s.window}>{preview ? <>Next booking window: <strong>{formatDay(bookingDay(preview), { weekday: "short", day: "numeric", month: "short" })} at {bookingTimeLabel(preview).replace(" IST", "")}</strong> for {formatDay(first, { weekday: "short", day: "numeric", month: "short" })}.</> : "Pick the days you travel to see the next booking window."}</div>
-          {error && <p role="alert" className={s.error}>{error}</p>}
-        </form>
-        <div className={s.footer}><button type="button" className={s.ghost} onClick={close}>Skip, I’ll plan trips one by one</button><button type="button" className={s.primary} disabled={busy} onClick={() => void continueTrip()}>{busy ? "Saving…" : "Continue"}</button></div></>}
-      {step === 1 && <><div className={s.head}><h1 id="first-run-title">Add your holidays and leave</h1><p>Routines can skip these days, and long weekends show up as trip ideas.</p></div>
-        <div className={s.card}><button type="button" className={s.option} onClick={importHolidays}><b>Import company holidays</b><small>A CSV or calendar (.ics) file from Google or Outlook</small></button><button type="button" className={s.option} onClick={addTimeOff}><b>Add time off</b><small>A holiday or a few days of leave</small></button></div>
-        <div className={s.footer}><button type="button" className={s.ghost} onClick={() => setStep(0)}>Back</button><button type="button" className={s.primary} onClick={() => setStep(2)}>Continue</button></div></>}
-      {step === 2 && <><div className={s.head}><h1 id="first-run-title">How should we remind you?</h1><p>Reminders arrive the evening before and on the morning booking opens. Choose Telegram or this device.</p></div>
-        <div className={s.card}>
-          <div className={s.channel}><span><b>This device</b><small>A notification on this phone or computer. Works when RailWatch is installed or open in the browser.</small></span><BrowserPush notice={setNote} fail={setError} /></div>
-          <div className={s.channel}><span><b>Telegram</b><small>{planner.settings.telegramEnabled ? "Connected." : "A message from the RailWatch bot. Connect it from Settings."}</small></span><button type="button" className={s.ghost} onClick={reminders}>{planner.settings.telegramEnabled ? "Settings" : "Connect"}</button></div>
-        </div>
-        {note && <p role="status" className={s.note}>{note}</p>}{error && step === 2 && <p role="alert" className={s.error}>{error}</p>}
-        <div className={s.footer}><button type="button" className={s.ghost} onClick={() => setStep(1)}>Back</button><button type="button" className={s.primary} onClick={() => setStep(3)}>Continue</button></div></>}
-      {step === 3 && <><div className={s.head}><h1 id="first-run-title">Install RailWatch</h1><p>Open it from your home screen or dock, like any other app.</p></div>
-        <div className={s.card}><div className={s.install}><PwaInstall /></div></div>
-        <div className={s.footer}><button type="button" className={s.ghost} onClick={() => setStep(2)}>Back</button><button type="button" className={s.primary} onClick={close}>Finish</button></div></>}
-    </div>
+    <form className={s.inner} onSubmit={e => void submit(e)}>
+      <span className={u.mark}><RailWatchMark size={20} /></span>
+      <div><h1 id="first-run-title">Where do you travel regularly?</h1><p>RailWatch plans each trip and reminds you before booking opens.</p></div>
+      <div className={s.route}><Field label="From"><StationInput recent={[]} name="from" value={from} onChange={e => setFrom(e.target.value)} maxLength={80} placeholder="Station or city" /></Field><Field label="To"><StationInput recent={[]} name="to" value={to} onChange={e => setTo(e.target.value)} maxLength={80} placeholder="Station or city" /></Field></div>
+      {days("I go on", going, setGoing)}
+      {days("I come back on", back, setBack)}
+      <p className={s.first}>{first && opens ? <>First trip <b>{label(first)}</b>. {opens <= today ? "Its booking is already open." : <>Booking opens <b>{label(opens)}</b>.</>}</> : ""}</p>
+      {error && <p role="alert" className={u.warnText}>{error}</p>}
+      <div className={s.end}><button className={u.btn} data-kind="primary" disabled={busy}>{busy ? "Planning…" : "Plan these trips"}</button>
+        <div><label className={u.link}>Restore from a file<input type="file" accept="application/json,.json" className={u.srOnly} onChange={e => { const f = e.target.files?.[0]; if (f) { setClosed(true); restore(f); } e.target.value = ""; }} /></label><button type="button" className={u.link} onClick={close}>Skip for now</button></div></div>
+    </form>
   </div>;
 }

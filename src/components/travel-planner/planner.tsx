@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Moon, Settings2, Sun, TrainFront } from "lucide-react";
+import { Settings2, TrainFront } from "lucide-react";
 import { canBookAgain } from "@/lib/book-again";
 import { apiRequest } from "@/lib/client-api";
 import type { FeaturePolicy } from "@/lib/feature-policy";
@@ -22,7 +22,6 @@ import { recognizeTicket } from "@/lib/ticket-ocr";
 import { parseBookingStatus } from "@/lib/ticket-status";
 import { addDays, calendarFile, daysBetween, EMPTY_PLANNER, findBreaks, formatDay, holidaySchema, isDay, migratePlanner, parseHolidayCSV, plannerSchema, skipForTimeOff, todayIST, transitionJourney, type Journey, type Planner, type Rule, type TicketAttachment } from "@/lib/travel-planner";
 import type { AccountWorkspace } from "./account-app";
-import { AdminPanel } from "./admin";
 import { BookAgain } from "./book-again";
 import { BookingDay } from "./booking-day";
 import { ChecklistSettings } from "./checklist-settings";
@@ -35,11 +34,9 @@ import { NotificationBell } from "./notification-bell";
 import { Plan } from "./plan";
 import s from "./planner.module.css";
 import { usePlanningView } from "./planning-views";
-import { Profile } from "./profile";
 import { RestoreFile } from "./restore-file";
 import { Select } from "./select";
-import { settingsNavigationAllowed } from "./settings-guard";
-import { SettingsHub } from "./settings-hub";
+import { Settings } from "./settings";
 import { TabBar, Title, TopBar, type Place } from "./shell";
 import { TicketImport } from "./ticket-import";
 import { TicketViewer } from "./ticket-viewer";
@@ -102,12 +99,12 @@ export function TravelPlanner({ account }: { account: AccountWorkspace & { polic
   useLayoutEffect(() => { if (place === "trips") window.scrollTo(0, tripId ? 0 : spot.current); }, [place, tripId]);
 
   /** Opens a trip's own page. */
-  function openTrip(j: Journey) { const go = () => { if (place === "trips" && !tripId) spot.current = window.scrollY; else if (place !== "trips") spot.current = 0; inApp.current = true; setError(""); setOpened({ journey: j, revision: Math.max(revision, recent.revision) }); router.push(journeyLink(j.id)); }; if (settingsNavigationAllowed(go)) go(); }
+  function openTrip(j: Journey) { if (place === "trips" && !tripId) spot.current = window.scrollY; else if (place !== "trips") spot.current = 0; inApp.current = true; setError(""); setOpened({ journey: j, revision: Math.max(revision, recent.revision) }); router.push(journeyLink(j.id)); }
   /** Opens a trip known only by its id, such as from a reminder. */
-  const openId = (id: string) => { const go = () => { inApp.current = true; router.push(journeyLink(id)); }; if (settingsNavigationAllowed(go)) go(); };
+  const openId = (id: string) => { inApp.current = true; router.push(journeyLink(id)); };
   function back() { if (inApp.current) { inApp.current = false; router.back(); } else router.push("/trips"); }
-  /** Asks about unsaved settings before leaving, and starts lists at the top. */
-  function guard(event: React.MouseEvent, href: string) { setError(""); inApp.current = false; spot.current = 0; if (event.defaultPrevented) return; if (!settingsNavigationAllowed(() => router.push(href))) event.preventDefault(); }
+  /** Starts the next page at the top. */
+  function leave() { setError(""); inApp.current = false; spot.current = 0; }
   function open(next: Editor) { setError(""); setEditor(next); }
   function close() { if (saving) return; setEditor(null); setError(""); }
 
@@ -276,12 +273,12 @@ export function TravelPlanner({ account }: { account: AccountWorkspace & { polic
   const titles: Record<NonNullable<Editor>["type"], string> = { restore: "Restore from this file?", checklists: "My checklists", tickets: "Add tickets", booking: "Booking day", bookAgain: "Book again", journey: editor?.type === "journey" && editor.journey ? "Edit trip" : "New trip", rule: editor?.type === "rule" && editor.rule?.id ? "Edit regular trip" : "New regular trip", holiday: "Add days off", import: "Import holidays" };
   const about = editor?.type === "bookAgain" ? `Like your trip on ${formatDay(editor.journey.date, { day: "numeric", month: "short", year: "numeric" })}` : undefined;
   const tools = <div className={`${u.acts} ${u.phoneOnly}`}><NotificationBell openJourney={openId} /><Link href="/settings" className={u.btn} data-kind="icon" aria-label="Settings"><Settings2 size={21} aria-hidden="true" /></Link></div>;
-  const failed = dashboard.error, flip = () => void commit({ ...planner, settings: { ...planner.settings, theme: theme === "light" ? "dark" : "light" } }, "");
+  const failed = dashboard.error;
   const lists = { planner, today, now: now.getTime(), revision, fresh, act, tools };
   return <div className={`${s.app} ${u.shell}`} data-theme={theme}>
     {viewTicket && <TicketViewer file={viewTicket} close={() => setViewTicket(undefined)} />}
     <ConfirmHost /><TopProgress active={dashboard.pending} /><BusyPill label={busyLabel} />
-    <TopBar place={place} openTrip={openId} newTrip={() => act.newTrip()} disabled={saving} guard={guard} />
+    <TopBar place={place} openTrip={openId} newTrip={() => act.newTrip()} disabled={saving} guard={leave} />
     <main ref={viewMotion} className={u.main} aria-busy={saving}>
       {failed && closedError !== failed && <Toast key={failed} error message={failed} dismiss={() => setClosedError(failed)} action={{ label: "Reload", run: dashboard.refresh }} />}
       {loaded.invalid && !invalidDismissed && <Toast error message="Saved data could not be read. Restore an exported file in Settings; your data has been kept." dismiss={() => setInvalidDismissed(true)} />}
@@ -295,19 +292,17 @@ export function TravelPlanner({ account }: { account: AccountWorkspace & { polic
         bookingDay={() => act.bookingDay(trip)} booked={() => act.booked(trip)} cancelled={() => act.cancelled(trip)} skip={async () => { if (await ask("Skip this trip? You won’t be reminded to book it.", { confirmLabel: "Skip trip" })) void skipped(trip); }} restore={() => restoreTrip(trip)} archive={() => void saveTrip({ ...trip, archivedAt: today }, trip, "Archived.")} bookAgain={canBookAgain(trip, today) ? () => open({ type: "bookAgain", journey: trip }) : undefined} setOneWay={oneWay => void saveTrip({ ...trip, oneWay: oneWay || undefined }, trip, oneWay ? "Marked one way." : "RailWatch will look for a trip back.")} updateStatus={text => updateTicketStatus(trip, text)} />}
       {place === "plan" && <Plan planner={planner} today={today} data={dash} breaks={breaks} act={act} tools={tools} editRule={rule => open({ type: "rule", rule })} toggleRule={rule => void toggleRule(rule)} removeRule={rule => void removeRoutine(rule)} addDays={() => open({ type: "holiday" })} importDays={() => open({ type: "import" })} removeDay={id => void removeTimeOff(id)} editLists={() => open({ type: "checklists" })} />}
       {place === "tickets" && <Tickets {...lists} fail={setError} />}
-      {place === "settings" && <><Title title="Settings"><button type="button" className={u.btn} onClick={flip}>{theme === "light" ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}{theme === "light" ? "Dark" : "Light"}</button></Title>
-        {pathname.startsWith("/settings/workspace") ? <AdminPanel view={pathname.endsWith("/health") ? "operations" : pathname.endsWith("/integrations") ? "integrations" : "settings"} notice={setNotice} refresh={refreshWorkspace} />
-          : <SettingsHub planner={planner} saving={saving} saveSettings={next => void commit({ ...planner, settings: next }, "Settings saved.")} syncOffline={syncOfflineTickets} personal={section => <Profile inline={section} policy={policy} planner={planner} commit={commit} notice={setNotice} fail={setError} backup={() => void exportAll()} restore={file => void restore(file)} exportCalendar={exportCalendar} />} backup={() => void exportAll()} restore={file => void restore(file)} exportCalendar={exportCalendar} />}</>}
-      {dash && place === "today" && <FirstRun planner={planner} empty={!planner.rules.length && !planner.holidays.length && !dash.totals.upcoming} saveRoutine={saveFirstRunRoutine} importHolidays={() => open({ type: "import" })} addTimeOff={() => open({ type: "holiday" })} reminders={() => router.push("/settings#settings-reminders")} />}
+      {place === "settings" && <Settings planner={planner} policy={policy} commit={commit} refresh={refreshWorkspace} notice={setNotice} fail={setError} backup={() => void exportAll()} restore={file => void restore(file)} exportCalendar={exportCalendar} syncOffline={syncOfflineTickets} />}
+      {dash && place === "today" && <FirstRun planner={planner} empty={!planner.rules.length && !planner.holidays.length && !dash.totals.upcoming} saveRule={saveFirstRunRoutine} restore={file => void restore(file)} />}
     </main>
-    <TabBar place={place} newTrip={() => act.newTrip()} disabled={saving} guard={guard} />
+    <TabBar place={place} newTrip={() => act.newTrip()} disabled={saving} guard={leave} />
     {editor && <Modal title={titles[editor.type]} subtitle={about} close={close} wide={["tickets", "booking"].includes(editor.type) || (editor.type === "journey" && Boolean(editor.journey))} guard={["bookAgain", "journey", "rule", "holiday", "import", "checklists"].includes(editor.type)}>
       {editor.type === "bookAgain" && <BookAgain source={editor.journey} planner={planner} today={today} save={async trips => { const saved = await commit({ ...planner, journeys: [...planner.journeys, ...trips] }, trips.length > 1 ? "Both trips planned." : "Trip planned."); if (saved) { setEditor(null); openTrip(trips[0]); } return saved; }} />}
       {editor.type === "restore" && <RestoreFile name={editor.name} here={editor.here} next={editor.next} missing={editor.missing} exportFirst={exportAll} replace={() => replaceAll(editor.here, editor.next, editor.files)} cancel={close} />}
       {editor.type === "checklists" && <ChecklistSettings planner={planner} trip={editor.journey} commit={commit} done={close} />}
       {editor.type === "tickets" && <TicketImport planner={planner} commit={commit} fail={setError} done={close} initial={editor.files} />}
-      {editor.type === "booking" && <BookingDay journey={editor.journey} routine={ruleName(editor.journey)} fail={setError} booked={(status, ticket) => { const j = editor.journey, next: Journey = { ...transitionJourney(j, "booked"), ticketStatus: status, attachments: ticket ? [...(j.attachments ?? []), ticket] : j.attachments }; void saveTrip(next, j, status === "CNF" ? "Marked booked." : `Marked booked (${status}).`).then(saved => { if (saved) { setEditor(null); if (tripId !== j.id) openTrip(next); } }); }}
-        retryTatkal={() => { const before = editor.journey, j: Journey = { ...before, bookingType: "tatkal", tatkalClass: before.tatkalClass ?? "ac", trainOriginDate: before.trainOriginDate ?? before.date }; void saveTrip(j, before, "Switched to Tatkal.").then(saved => { if (saved) setEditor({ type: "booking", journey: j }); }); }}
+      {editor.type === "booking" && <BookingDay journey={editor.journey} routine={ruleName(editor.journey)} addTicket={policy.ticketUploadsEnabled ? files => open({ type: "tickets", files }) : undefined} booked={status => { const j = editor.journey, next: Journey = { ...transitionJourney(j, "booked"), ticketStatus: status }; void saveTrip(next, j, status === "CNF" ? "Marked booked." : `Marked booked (${status}).`).then(saved => { if (saved) { setEditor(null); if (tripId !== j.id) openTrip(next); } }); }}
+        retryTatkal={() => { const before = editor.journey, j: Journey = { ...before, bookingType: "tatkal", tatkalClass: before.tatkalClass ?? (["SL", "2S"].includes(before.travelClass) ? "non_ac" : "ac"), trainOriginDate: before.trainOriginDate ?? before.date }; void saveTrip(j, before, "Switched to Tatkal.").then(saved => { if (saved) setEditor({ type: "booking", journey: j }); }); }}
         skip={async () => { if (await ask("Skip this trip? You won’t be reminded to book it.", { confirmLabel: "Skip trip" }) && await skipped(editor.journey)) setEditor(null); }} />}
       <div inert={saving}>
       {editor.type === "journey" && <JourneyForm remindersEnabled={policy.remindersEnabled} uploadsEnabled={policy.ticketUploadsEnabled} journey={editor.journey} date={editor.date} from={editor.from} to={editor.to} planner={planner} today={today} fail={setError} save={async (j, extra = []) => { const ids = new Set([j.id, ...extra.map(x => x.id)]), before = editor.journey, saved = await commit({ ...planner, journeys: [...planner.journeys.filter(old => !ids.has(old.id)), j, ...extra] }, before ? "Saved." : extra.length ? "Both trips planned." : "Trip planned.", false, before ? [before] : []); if (saved) setEditor(null); return saved; }} />}

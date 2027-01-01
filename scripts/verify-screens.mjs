@@ -29,6 +29,11 @@ try{
   assert.equal((await api('/api/railwatch/push','post',{action:'subscribe',subscription:{...subscription,endpoint:'https://localhost/private'}})).status(),400);
   assert.equal((await api('/api/railwatch/push','post',{action:'remove',endpoint:subscription.endpoint})).status(),200);
 
+  // The first screen of an empty RailWatch plans a trip there and back.
+  for(const width of [1280,390]){await page.setViewportSize({width,height:844});await page.goto(url+'/?welcome');await expect(page.getByRole('heading',{name:'Where do you travel regularly?',exact:true})).toBeVisible();await fits('First run '+width);await shot('first-run-'+width);}
+  const welcome=page.getByRole('dialog',{name:'Where do you travel regularly?'});await welcome.getByLabel('From',{exact:true}).fill('AAA');await welcome.getByLabel('To',{exact:true}).fill('BBB');await welcome.getByRole('group',{name:'I go on'}).getByRole('button',{name:'Fri'}).click();await welcome.getByRole('group',{name:'I come back on'}).getByRole('button',{name:'Sun'}).click();
+  await expect(welcome.getByText(/^First trip Fri/)).toBeVisible();await welcome.getByRole('button',{name:'Plan these trips',exact:true}).click();await expect(welcome).toHaveCount(0);const planned=(await load()).planner;assert.deepEqual(planned.rules.map(r=>r.from).sort(),['AAA','BBB']);assert.ok(planned.journeys.length>20);
+
   // Next month holds one of each calendar event.
   const first=new Date(`${today.slice(0,7)}-01T00:00:00Z`);first.setUTCMonth(first.getUTCMonth()+1);const month=n=>`${first.toISOString().slice(0,7)}-${String(n).padStart(2,'0')}`;
   await save(p=>{p.journeys=[
@@ -41,7 +46,7 @@ try{
     await save(p=>{p.settings.theme=theme;});
     for(const width of [320,390,820,1280]){
       await page.setViewportSize({width,height:844});
-      for(const [name,path] of [['today','/'],['trips','/trips'],['calendar','/trips?view=calendar'],['past','/trips?view=past'],['trip','/trips?journey=next'],['plan','/plan'],['tickets','/tickets'],['settings','/settings'],['rules','/settings/workspace']]){
+      for(const [name,path] of [['today','/'],['trips','/trips'],['calendar','/trips?view=calendar'],['past','/trips?view=past'],['trip','/trips?journey=next'],['plan','/plan'],['tickets','/tickets'],['settings','/settings']]){
         await page.goto(url+path);await page.getByRole('heading',{level:1}).first().waitFor();await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme',theme);await fits(`${theme} ${width} ${path}`);
         if(width===390||width===1280)await shot(`${name}-${width}-${theme}`);
       }
@@ -79,17 +84,29 @@ try{
     for(const text of events)await expect(event(text)).toBeVisible();
     assert.equal(new Set(await Promise.all(events.map(text=>event(text).evaluate(el=>getComputedStyle(el).backgroundColor)))).size,5,'Each kind of event has its own colour');
     await page.getByRole('button',{name:'Days off',exact:true}).click();await expect(event('Calendar holiday')).toHaveCount(0);await page.getByRole('button',{name:'Days off',exact:true}).click();await expect(event('Calendar holiday')).toBeVisible();
-    await grid.getByRole('button',{name:/^\w+,? 20 /}).click();await page.getByRole('button',{name:'Plan trip',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('Travel date',{exact:true})).toHaveValue(month(20));await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+    await grid.getByRole('button',{name:/^\w+,? 20 /}).click();await page.getByRole('button',{name:'Plan trip',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('Date',{exact:true})).toHaveValue(month(20));await page.getByRole('button',{name:'Close dialog',exact:true}).click();
     await page.setViewportSize({width:390,height:844});await grid.getByRole('button',{name:/^\w+,? 10 /}).click();await expect(page.getByText('to book',{exact:false}).last()).toBeVisible();await shot('calendar-day-'+theme);
   }
 
-  // Booking rules ask before leaving with unsaved changes.
-  await page.setViewportSize({width:1280,height:900});await page.goto(url+'/settings/workspace');const days=page.getByRole('spinbutton',{name:'Opens this many days before travel',exact:true});await days.fill('61');
-  const warned=answer(false);await page.getByRole('navigation',{name:'Main'}).first().getByRole('link',{name:'Trips',exact:true}).click();assert.equal(warned(),1);await expect(days).toBeVisible();answer(true);await days.fill('60');
+  // Settings forms ask before closing with unsaved changes, save, and show the new value.
+  await page.setViewportSize({width:1280,height:900});await page.goto(url+'/settings/workspace');await expect(page).toHaveURL(url+'/settings');const sheet=page.getByRole('dialog');
+  await page.getByRole('button',{name:'Booking opens',exact:true}).click();const days=sheet.getByRole('spinbutton',{name:'Opens this many days before travel',exact:true});await days.fill('61');
+  const warned=answer(false);await sheet.getByRole('button',{name:'Close dialog',exact:true}).click();assert.equal(warned(),1);await expect(days).toBeVisible();answer(true);await sheet.getByRole('button',{name:'Save',exact:true}).click();await expect(sheet).toHaveCount(0);await expect(page.getByText('61 days before',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Booking opens',exact:true}).click();await days.fill('60');await sheet.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByText('60 days before',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Quiet hours',exact:true}).click();await sheet.getByLabel('Hold reminders during these hours').check();await sheet.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByText('22:00 to 07:00',{exact:true})).toBeVisible();
+  await page.getByRole('switch',{name:'PNR and Tatkal backup',exact:true}).click();await expect.poll(async()=>(await load()).planner.settings.pnrNudges).toBe(false);
+  await page.getByRole('button',{name:'Plan regular trips',exact:true}).click();await sheet.getByLabel('Months',{exact:true}).fill('5');await sheet.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByText('5 months ahead',{exact:true})).toBeVisible();
+  for(const name of ['Booking','Tatkal','Tickets to cancel','Delete ticket PDFs','Days off each week','Checklists','Google Calendar','Calendar link','Delivery details','Features']){await page.getByRole('button',{name:new RegExp('^'+name)}).first().click();await expect(sheet).toBeVisible();await sheet.getByRole('button',{name:'Close dialog',exact:true}).click();await expect(sheet).toHaveCount(0);}
   // New trip: Tatkal times follow the class.
-  await page.goto(url+'/trips');await page.getByRole('button',{name:'New trip',exact:true}).first().click();const fresh=page.getByRole('dialog');await fresh.getByLabel('Travel date',{exact:true}).fill(day(60));
-  for(const [option,time] of [['Tatkal · AC (10:00)','10:00 AM IST'],['Tatkal · non-AC (11:00)','11:00 AM IST']]){await fresh.getByRole('combobox',{name:'Quota',exact:true}).click();await fresh.getByRole('option',{name:option,exact:true}).click();await expect(fresh.getByText(time,{exact:false}).first()).toBeVisible();}
+  await page.goto(url+'/trips');await page.getByRole('button',{name:'New trip',exact:true}).first().click();const fresh=page.getByRole('dialog');await fresh.getByLabel('Date',{exact:true}).fill(day(60));
+  for(const [option,time] of [['Tatkal, AC (10:00)','at 10:00'],['Tatkal, non-AC (11:00)','at 11:00']]){await fresh.getByRole('combobox',{name:'Quota',exact:true}).click();await fresh.getByRole('option',{name:option,exact:true}).click();await expect(fresh.getByText(time,{exact:false}).first()).toBeVisible();}
   await fresh.getByRole('button',{name:'Close dialog',exact:true}).click();await expect(fresh).toHaveCount(0);
+
+  // Booking day: the trip is marked in one tap. A typed fare is kept.
+  await page.goto(url+'/trips?journey=book');await page.getByRole('button',{name:'Book',exact:true}).first().click();const morning=page.getByRole('dialog',{name:'Booking day'});await expect(morning.getByRole('link',{name:'Open IRCTC',exact:true})).toBeVisible();await morning.getByLabel('Payment ready',{exact:true}).check();await shot('booking-day');
+  await morning.getByRole('button',{name:'RAC',exact:true}).click();await expect.poll(async()=>{const j=(await load()).planner.journeys.find(j=>j.id==='book');return j.status+' '+j.ticketStatus;}).toBe('booked RAC');
+  await page.getByRole('button',{name:'Edit',exact:true}).click();await fresh.locator('[data-ticket-details]>summary').click();await fresh.getByLabel('Fare (₹)',{exact:true}).fill('845.50');await fresh.getByLabel('Class',{exact:true}).click();await fresh.getByRole('option',{name:'AC 3 tier',exact:true}).click();await fresh.getByRole('button',{name:'Save trip',exact:true}).click();await expect(fresh).toHaveCount(0);
+  const priced=(await load()).planner.journeys.find(j=>j.id==='book');assert.deepEqual([priced.fare,priced.travelClass],[{total:845.5},'3A']);
 
   // 210 more trips on one day: everything can be reached, and editing one keeps the rest.
   const far=day(90);await save(p=>{p.journeys.push(...Array.from({length:210},(_,i)=>trip('scale-'+i,i?'needs_booking':'booked',far,{from:'ScaleOrigin'+i,to:'ScaleEnd',notes:'Keep me',...(i?{}:{ruleId:'rule'})})));});

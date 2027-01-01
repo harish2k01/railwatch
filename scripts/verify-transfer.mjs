@@ -42,8 +42,8 @@ try{
   await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='two').checkOff??null).toBe(null);
   // Make a list for this route from the trip itself.
   await pack.getByRole('button',{name:'Edit lists'}).click();
-  const lists=page.getByRole('dialog',{name:'My checklists'});await lists.getByRole('button',{name:'Add a List For This Route'}).click();
-  await lists.getByLabel('Items, one per line').last().fill('House keys\nLunch box');await shot('lists');await lists.getByRole('button',{name:'Save Checklists'}).click();
+  const lists=page.getByRole('dialog',{name:'My checklists'});await lists.getByRole('button',{name:'Add a list for this route'}).click();
+  await lists.getByLabel('Items, one per line').last().fill('House keys\nLunch box');await shot('lists');await lists.getByRole('button',{name:'Save'}).click();
   await expect(page.getByRole('region',{name:'Before you go'})).toContainText('House keys');
   await page.getByRole('region',{name:'Before you go'}).getByRole('button',{name:'Leave out MDU → MS for this trip'}).click();
   await expect(page.getByRole('region',{name:'Before you go'})).not.toContainText('House keys');
@@ -53,11 +53,11 @@ try{
   await expect.poll(async()=>(await load()).planner.journeys.find(j=>j.id==='two').otherTickets[0].status).toBe('cancelled');
 
   // IRCTC changes its opening time: every booking date follows.
-  await page.goto(url+'/settings/workspace');
-  await page.getByLabel('Opens at (IST)',{exact:true}).fill('09:00');await page.getByLabel('Non-AC opens at (IST)').fill('11:30');await shot('rules');
-  await page.getByRole('button',{name:'Save booking rules'}).click();await expect(page.getByText(/saved\.$/).first()).toBeVisible();
+  await page.goto(url+'/settings');await page.getByRole('button',{name:'Opening time',exact:true}).click();
+  await page.getByLabel('Opens at',{exact:true}).fill('09:00');await page.getByLabel('Non-AC opens at').fill('11:30');await shot('rules');
+  await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByText('Saved.',{exact:true}).first()).toBeVisible();
   assert.equal((await load()).planner.journeys.find(j=>j.id==='later').bookingRules.opensAt,'09:00');
-  await page.goto(url+'/trips');await page.getByRole('button',{name:'New trip',exact:true}).first().click();await page.getByLabel('Travel date').fill(ahead(100));await expect(page.getByRole('dialog')).toContainText('9:00 AM IST');await expect(page.getByRole('dialog')).toContainText(/Normal|Tatkal/);
+  await page.goto(url+'/trips');await page.getByRole('button',{name:'New trip',exact:true}).first().click();await page.getByLabel('Date',{exact:true}).fill(ahead(100));await expect(page.getByRole('dialog')).toContainText('at 09:00');await expect(page.getByRole('dialog')).toContainText(/General|Tatkal/);
 
   // Export, lose everything, restore.
   const before=(await load()).planner;
