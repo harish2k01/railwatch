@@ -10,9 +10,9 @@ import { EMPTY_PLANNER, bookingDay, bookingInstant, generateJourneys, reconcileJ
 const out = process.argv[2];
 if (!out) { console.error("usage: npx tsx scripts/export-app-fixtures.ts <out.json>"); process.exit(1); }
 
-const rule = (over: Partial<Rule>): Rule => ({ id: "r1", name: "Weekly Office Travel", from: "MDU", to: "MS", train: "", travelClass: "", windowDays: 60, originOffset: 0, start: "2026-11-02", end: null, paused: false, excludedDates: [], weekdays: [2], intervalWeeks: 1, departure: "23:10", returnAfterDays: 2, returnDeparture: "21:40", returnTrain: "", returnOriginOffset: 0, ...over });
+const rule = (over: Partial<Rule>): Rule => ({ id: "r1", name: "Weekly Trip", from: "CNB", to: "NDLS", train: "", travelClass: "", windowDays: 60, originOffset: 0, start: "2026-11-02", end: null, paused: false, excludedDates: [], weekdays: [2], intervalWeeks: 1, departure: "23:10", returnAfterDays: 2, returnDeparture: "21:40", returnTrain: "", returnOriginOffset: 0, ...over });
 const settings = (over: Partial<Planner["settings"]> = {}) => ({ ...EMPTY_PLANNER.settings, ...over });
-const journey = (over: Partial<Journey>): Journey => ({ id: "j", from: "MDU", to: "MS", date: "2027-01-12", departure: "23:10", train: "", travelClass: "", windowDays: 60, originOffset: 0, status: "needs_booking", pnr: "", notes: "", ...over });
+const journey = (over: Partial<Journey>): Journey => ({ id: "j", from: "CNB", to: "NDLS", date: "2027-01-12", departure: "23:10", train: "", travelClass: "", windowDays: 60, originOffset: 0, status: "needs_booking", pnr: "", notes: "", ...over });
 const slim = (j: Journey) => ({ id: j.id, date: j.date, from: j.from, to: j.to, departure: j.departure, leg: j.leg ?? null, ruleId: j.ruleId ?? null, train: j.train });
 
 const generate = [
@@ -58,19 +58,19 @@ const timing = [
 // Ticket reading. Every input is synthetic (dummy PNRs), taken from the web app's own parsing tests.
 const ers = (t: string, c: string, i: string, total: string) => `Ticket Fare ${t}\nIRCTC Convenience Fee (Incl. of GST) ${c}\nTravel Insurance Premium (Incl. of GST) ${i}\nTotal Fare (all inclusive) ${total}`;
 const ersRow = "PNR Train No./Name Class\n9876543210 12345 / SAMPLE EXP SLEEPER CLASS (SL)\nPassenger Details\n1. TEST USER 30 M CNF/S3/41/LOWER CNF /S3/41/LOWER\n";
-const qr = "PNR No.:9876543210\nTXN ID:100000000001\nPassenger Name:TEST USER\nGender:Male\nAge:30\nStatus:CNF/S4/6/UPPER\nQuota:GENERAL (GN)\nTrain No.:12345\nTrain Name:SAMPLE SF EXP\nDate Of Journey:07-Jan-2027\nBoarding Station:CHENNAI EGMORE - MS\nClass:SLEEPER CLASS (SL)\nFrom:CHENNAI EGMORE - MS\nTo:MADURAI JN. - MDU\nTicket Fare: Rs340.0";
+const qr = "PNR No.:9876543210\nTXN ID:100000000001\nPassenger Name:TEST USER\nGender:Male\nAge:30\nStatus:CNF/S4/6/UPPER\nQuota:GENERAL (GN)\nTrain No.:12345\nTrain Name:SAMPLE SF EXP\nDate Of Journey:07-Jan-2027\nBoarding Station:NEW DELHI - NDLS\nClass:SLEEPER CLASS (SL)\nFrom:NEW DELHI - NDLS\nTo:KANPUR CENTRAL. - CNB\nTicket Fare: Rs340.0";
 const parseInputs = [
-  "PNR No: 1234567890\nTrain No./Name: 12637 / PANDIAN EXP\nClass: 3A\nDate of Journey: 01/12/2026\nFrom: CHENNAI\nTo: MADURAI\nCoach: B1\nSeat No: 42\nBerth: LB\nDeparture Time: 21:30",
-  JSON.stringify({ PNR: 1234567890, trainNo: "12637", trainName: "Express", seatNo: 42, berthType: "Lower", journeyDate: "01-12-2026" }),
+  "PNR No: 1234567890\nTrain No./Name: 12347 / SAMPLE EXP\nClass: 3A\nDate of Journey: 01/12/2026\nFrom: NEW DELHI\nTo: KANPUR\nCoach: B1\nSeat No: 42\nBerth: LB\nDeparture Time: 21:30",
+  JSON.stringify({ PNR: 1234567890, trainNo: "12347", trainName: "Express", seatNo: 42, berthType: "Lower", journeyDate: "01-12-2026" }),
   "CNF/B1/42/LB",
   JSON.stringify({ pnr: "123", date: "2026-02-30", departure: "25:10", trainNumber: "ABCD" }),
   "opaque-encrypted-QR-payload",
   "Current Status\nCNF / B2 / 56 / SIDE LOWER\nScheduled Departure\n21:45",
   JSON.stringify({ "PNR Number": "1234567890", passengers: [{ "Coach No": "S2", "Berth No": 17, "Berth Type": "LOWER" }], "Scheduled Departure": "9:15 PM" }),
-  "PNR:1234567890,TrainNo:12637,TrainName:PANDIAN EXP,From:CHENNAI,To:MADURAI,Class:AC 3 Tier (3A),Coach:B1,SeatNo:42,BerthType:LOWER,DepartureTime:21:30",
+  "PNR:1234567890,TrainNo:12347,TrainName:SAMPLE EXP,From:NEW DELHI,To:KANPUR,Class:AC 3 Tier (3A),Coach:B1,SeatNo:42,BerthType:LOWER,DepartureTime:21:30",
   "Booking Status: CNF/B1/24/UPPER\nCurrent Status: CNF/B2/56/LOWER",
-  ["Electronic Reservation Slip (ERS)-Normal User", "Booked From Boarding At To", "MADURAI JN. (MDU) MADURAI JN. (MDU) CHENNAI EGMORE (MS)", "Start Date* 05-Jan-2027 Departure* N.A. Arrival* N.A.", "PNR Train No./Name Class", "9876543210 12632 / NELLAI SF EXP SLEEPER CLASS (SL)", "Quota Distance Booking Date", "GENERAL (GN) 497 KM 06-Nov-2026 08:01:04 HRS", "Passenger Details", "# Name Age Gender Booking Status Current Status", "1. PASSENGER 25 M CNF/S7/27/UPPER CNF /S7/27/UPPER"].join("\n"),
-  ["PNR", "4123456789", "Train No./Name", "12636/VAIGAI SF EXP", "Class", "AC CHAIR CAR (CC)", "Quota", "TATKAL (TQ)", "Booked From", "MADURAI JN (MDU)", "Start Date* 05-Jan-2027", "To", "CHENNAI EGMORE (MS)", "Booking Status Current Status", "1. A 30 M CNF/D2/45/WS CNF/D2/45/WS"].join("\n"),
+  ["Electronic Reservation Slip (ERS)-Normal User", "Booked From Boarding At To", "KANPUR CENTRAL. (CNB) KANPUR CENTRAL. (CNB) NEW DELHI (NDLS)", "Start Date* 05-Jan-2027 Departure* N.A. Arrival* N.A.", "PNR Train No./Name Class", "9876543210 12342 / DEMO SF EXP SLEEPER CLASS (SL)", "Quota Distance Booking Date", "GENERAL (GN) 497 KM 06-Nov-2026 08:01:04 HRS", "Passenger Details", "# Name Age Gender Booking Status Current Status", "1. PASSENGER 25 M CNF/S7/27/UPPER CNF /S7/27/UPPER"].join("\n"),
+  ["PNR", "4123456789", "Train No./Name", "12346/TEST SF EXP", "Class", "AC CHAIR CAR (CC)", "Quota", "TATKAL (TQ)", "Booked From", "KANPUR CENTRAL (CNB)", "Start Date* 05-Jan-2027", "To", "NEW DELHI (NDLS)", "Booking Status Current Status", "1. A 30 M CNF/D2/45/WS CNF/D2/45/WS"].join("\n"),
   "CNF/HA1/7/LOWER",
   ["# Name Age Gender Booking Status Current Status", "1. PASSENGER ONE 30 M CNF/S7/27/UPPER CNF/S7/27/UPPER", "2. PASSENGER TWO 28 F CNF/S7/28/LOWER CNF/S7/28/LOWER", "3. PASSENGER THREE 5 M CNF/S8/5/MIDDLE CNF/S8/5/MIDDLE"].join("\n"),
   "Current Status: CNF /S3/41/LOWER\n" + ersRow + "\n" + ersRow,
@@ -95,10 +95,10 @@ const pdfText = [
   [item("Train No./Name", 200, -100), item("Class", 500, -100), item("12345 / SAMPLE EXPRESS", 200, -120), item("SLEEPER CLASS (SL)", 500, -120)],
 ].map(items => ({ items: items.map(i => ({ str: i.str, x: i.transform[4], y: i.transform[5] })), expected: ticketPdfText(items) }));
 
-const pool = [journey({ id: "a", date: "2027-01-05", from: "MDU", to: "MS" }), journey({ id: "b", date: "2027-01-05", from: "MS", to: "MDU" }), journey({ id: "c", date: "2027-01-07", from: "MS", to: "MDU", pnr: "1234567890" }), journey({ id: "d", date: "2027-01-07", from: "MS", to: "MDU" }), journey({ id: "e", date: "2027-01-09", from: "MDU", to: "MS", status: "cancelled" })];
+const pool = [journey({ id: "a", date: "2027-01-05", from: "CNB", to: "NDLS" }), journey({ id: "b", date: "2027-01-05", from: "NDLS", to: "CNB" }), journey({ id: "c", date: "2027-01-07", from: "NDLS", to: "CNB", pnr: "1234567890" }), journey({ id: "d", date: "2027-01-07", from: "NDLS", to: "CNB" }), journey({ id: "e", date: "2027-01-09", from: "CNB", to: "NDLS", status: "cancelled" })];
 const match = [
-  { date: "2027-01-05", from: "MDU", to: "MS" }, { date: "2027-01-07", from: "MS", to: "MDU", pnr: "1234567890" }, { date: "2027-01-07", from: "MS", to: "MDU" },
-  { date: "2027-01-05", from: "TBM", to: "CGL" }, { date: "2027-01-09", from: "MDU", to: "MS" }, { from: "MDU", to: "MS" }, { date: "2027-01-05", from: "MADURAI", to: "MS" },
+  { date: "2027-01-05", from: "CNB", to: "NDLS" }, { date: "2027-01-07", from: "NDLS", to: "CNB", pnr: "1234567890" }, { date: "2027-01-07", from: "NDLS", to: "CNB" },
+  { date: "2027-01-05", from: "GZB", to: "ALJN" }, { date: "2027-01-09", from: "CNB", to: "NDLS" }, { from: "CNB", to: "NDLS" }, { date: "2027-01-05", from: "KANPUR", to: "NDLS" },
 ].map(details => { const m = matchTicket(details, pool); return { details, expected: { kind: m.kind, journey: m.kind === "matched" ? m.journey.id : null, candidates: m.kind === "check" ? m.candidates.map(j => j.id) : [] } }; });
 
 writeFileSync(out, JSON.stringify({ source: "railwatch web src/lib/travel-planner.ts", generate, booking, lifecycle, saveRule: saveRuleCase, timing, parse, pdfText, journeys: pool, match }, null, 1) + "\n");

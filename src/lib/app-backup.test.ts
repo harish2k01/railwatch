@@ -31,9 +31,9 @@ describe("RailWatch app backups", () => {
 });
 
 describe("station repair", () => {
-  it("keeps the code from names saved as 'MADURAI JN. - MDU'", () => {
-    const planner = migratePlanner({ ...backup, journeys: [{ ...journey, from: "MADURAI JN. - MDU", to: "CHENNAI EGMORE – MS" }] });
+  it("keeps the code from names saved as 'KANPUR CENTRAL. - CNB'", () => {
+    const planner = migratePlanner({ ...backup, journeys: [{ ...journey, from: "KANPUR CENTRAL. - CNB", to: "NEW DELHI – NDLS" }] });
     const j = reconcileJourneyLifecycle(planner, "2026-12-18").journeys[0];
-    expect([j.from, j.to]).toEqual(["MDU", "MS"]);
+    expect([j.from, j.to]).toEqual(["CNB", "NDLS"]);
   });
 });

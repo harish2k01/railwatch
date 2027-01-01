@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { journeySchema } from "./travel-planner";
 import { journeyStages } from "./journey-stages";
 
-const journey = (over: Record<string, unknown>) => journeySchema.parse({ id: "j", from: "MDU", to: "MS", date: "2026-12-10", departure: "20:00", train: "", travelClass: "SL", windowDays: 60, originOffset: 0, pnr: "", notes: "", status: "needs_booking", ...over });
+const journey = (over: Record<string, unknown>) => journeySchema.parse({ id: "j", from: "CNB", to: "NDLS", date: "2026-12-10", departure: "20:00", train: "", travelClass: "SL", windowDays: 60, originOffset: 0, pnr: "", notes: "", status: "needs_booking", ...over });
 
 describe("journeyStages", () => {
   it("marks booking as the current step before it opens", () => {

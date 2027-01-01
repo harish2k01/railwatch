@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 import { groupTimeOff, stationLabel, timeOffGroups } from "./journey-display";
 
 it("shortens imported station labels without guessing ordinary city names", () => {
-  expect(stationLabel("MADURAI JN. - MDU")).toBe("MDU");
-  expect(stationLabel("CHENNAI EGMORE - MS")).toBe("MS");
-  expect(stationLabel("Chennai")).toBe("Chennai");
+  expect(stationLabel("KANPUR CENTRAL. - CNB")).toBe("CNB");
+  expect(stationLabel("NEW DELHI - NDLS")).toBe("NDLS");
+  expect(stationLabel("New Delhi")).toBe("New Delhi");
 });
 
 it("keeps an ongoing range intact and separates past entries without losing or mutating days", () => {

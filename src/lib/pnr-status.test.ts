@@ -4,7 +4,7 @@ import { journeySchema } from "./travel-planner";
 
 const pnr = "1234567890";
 const response = { PNR: pnr, passengers: [{ passengerSerialNumber: "1", bookingStatus: "RAC 4", currentStatus: "CNF", currentCoachId: "B2", currentBerthNo: 34 }], other_info: [{ chartStatus: "Prepared" }, { bookingFare: "450" }] };
-const journey = journeySchema.parse({ id: "j", from: "MAS", to: "MDU", date: "2026-12-01", departure: "21:00", train: "", travelClass: "3A", windowDays: 60, originOffset: 0, status: "booked", pnr, notes: "Keep", ticketStatus: "RAC", fare: { total: 500, ticket: 450, convenience: 50 } });
+const journey = journeySchema.parse({ id: "j", from: "MAS", to: "CNB", date: "2026-12-01", departure: "21:00", train: "", travelClass: "3A", windowDays: 60, originOffset: 0, status: "booked", pnr, notes: "Keep", ticketStatus: "RAC", fare: { total: 500, ticket: 450, convenience: 50 } });
 describe("PNR status", () => {
   it("normalizes passengers and chart status but deliberately omits fares", () => {
     const snapshot = parsePnrStatus(response, pnr, new Date("2026-11-09T12:00:00Z"));

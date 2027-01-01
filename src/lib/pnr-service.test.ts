@@ -10,7 +10,7 @@ import { EMPTY_PLANNER, journeySchema } from "./travel-planner";
 import { parsePnrStatus } from "./pnr-status";
 import { ApiError } from "./http";
 // Dummy PNRs only.
-const j = journeySchema.parse({ id: "j", from: "MS", to: "MDU", date: "2026-12-01", departure: "21:00", train: "", travelClass: "3A", windowDays: 60, originOffset: 0, status: "booked", pnr: "1234567890", notes: "", ticketStatus: "RAC" });
+const j = journeySchema.parse({ id: "j", from: "NDLS", to: "CNB", date: "2026-12-01", departure: "21:00", train: "", travelClass: "3A", windowDays: 60, originOffset: 0, status: "booked", pnr: "1234567890", notes: "", ticketStatus: "RAC" });
 const snapshot = parsePnrStatus({ PNR: j.pnr, passengers: [{ currentStatus: "CNF", bookingStatus: "RAC 4" }], other_info: [{ chartStatus: "Prepared" }] }, j.pnr);
 const cancelled = parsePnrStatus({ PNR: j.pnr, passengers: [{ currentStatus: "CAN" }], other_info: [{ chartStatus: "Prepared" }] }, j.pnr);
 async function begin() { return (await startPnrStatus("j")).token; }

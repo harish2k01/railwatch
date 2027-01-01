@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { journeySchema, type Rule } from "./travel-planner";
 import { journeyTimeline } from "./journey-timeline";
 
-const j = (id: string, date: string, ruleId?: string) => journeySchema.parse({ id, from: "MDU", to: "MS", date, departure: "20:00", train: "", travelClass: "SL", windowDays: 60, originOffset: 0, pnr: "", notes: "", status: "booked", ruleId });
+const j = (id: string, date: string, ruleId?: string) => journeySchema.parse({ id, from: "CNB", to: "NDLS", date, departure: "20:00", train: "", travelClass: "SL", windowDays: 60, originOffset: 0, pnr: "", notes: "", status: "booked", ruleId });
 
 describe("journeyTimeline", () => {
   const rules = [{ id: "r1", name: "Weekly office travel" }] as Rule[];
